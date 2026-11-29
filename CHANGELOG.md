@@ -20,6 +20,7 @@ avoid adding features or APIs which do not map onto the
 
 ## [Unreleased]
 
+- [#204], Avoid running user-defined dependent expressions as the extension-upgrade role ([Darafei Praliaskouski / OSGeo])
 - Use `PG_MODULE_MAGIC_EXT` macro in PostgreSQL 18 and later ([#203], [Andreas Karlsson])
 - [#218], Bundle H3 4.6.0 ([Darafei Praliaskouski]):
   - new `h3_edge_to_vertexes(edge)` returns the start and end vertex of a directed edge;
@@ -364,6 +365,7 @@ avoid adding features or APIs which do not map onto the
 [#194]: https://github.com/postgis/h3-pg/pull/194
 [#197]: https://github.com/postgis/h3-pg/pull/197
 [#203]: https://github.com/postgis/h3-pg/pull/203
+[#204]: https://github.com/postgis/h3-pg/pull/204
 [#216]: https://github.com/postgis/h3-pg/issues/216
 [#217]: https://github.com/postgis/h3-pg/pull/217
 [#219]: https://github.com/postgis/h3-pg/pull/219
@@ -371,6 +373,7 @@ avoid adding features or APIs which do not map onto the
 [Andreas Karlsson]: https://github.com/jeltz
 [Bilal Kahraman]: https://github.com/BilalKam
 [Darafei Praliaskouski]: https://github.com/Komzpa
+[Darafei Praliaskouski / OSGeo]: https://github.com/Komzpa
 [Eric Schoffstall]: https://github.com/yocontra
 [Paul Ramsey]: https://github.com/pramsey
 [Regina Obe]: https://github.com/robe2
