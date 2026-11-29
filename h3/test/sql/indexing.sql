@@ -1,5 +1,8 @@
 \pset tuples_only on
 
+-- Polygon fills larger than PostgreSQL can allocate fail before allocating.
+SELECT h3_polygon_to_cells('((-180,-90),(180,-90),(180,90),(-180,90))'::polygon, NULL, 15);
+
 -- neighbouring indexes (one hexagon, one pentagon) at resolution 3
 \set geo POINT(-144.52399108028, 49.7165031828995)
 \set hexagon '\'831c02fffffffff\'::h3index'
