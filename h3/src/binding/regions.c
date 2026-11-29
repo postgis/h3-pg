@@ -1,5 +1,6 @@
 /*
  * Copyright 2023-2025 Zacharias Knudsen
+ * Copyright 2026 Darafei Praliaskouski
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -144,7 +145,11 @@ h3_polygon_to_cells(PG_FUNCTION_ARGS)
 			polygon.numHoles = 0;
 		}
 
-		/* produce hexagons into allocated memory */
+		/*
+		 * The estimate is an upper bound, and the zeroed allocation costs
+		 * memory for that estimate. Keep the huge allocation from #65: a 1 GB
+		 * limit rejects fills that work.
+		 */
 		h3_assert(maxPolygonToCellsSize(&polygon, resolution, 0, &maxSize));
 		indices = palloc_extended(maxSize * sizeof(H3Index),
 								  MCXT_ALLOC_HUGE | MCXT_ALLOC_ZERO);
@@ -240,7 +245,11 @@ h3_polygon_to_cells_experimental(PG_FUNCTION_ARGS)
 			polygon.numHoles = 0;
 		}
 
-		/* produce hexagons into allocated memory */
+		/*
+		 * The estimate is an upper bound, and the zeroed allocation costs
+		 * memory for that estimate. Keep the huge allocation from #65: a 1 GB
+		 * limit rejects fills that work.
+		 */
 		h3_assert(maxPolygonToCellsSizeExperimental(&polygon, resolution, flags, &maxSize));
 		indices = palloc_extended(maxSize * sizeof(H3Index),
 								  MCXT_ALLOC_HUGE | MCXT_ALLOC_ZERO);
