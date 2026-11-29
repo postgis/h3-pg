@@ -27,6 +27,10 @@ avoid adding features or APIs which do not map onto the
   - `h3_cell_to_latlng` and `h3_cell_to_boundary` keep their latitude precision near the poles;
   - `h3_polygon_to_cells_experimental` no longer takes unbounded time on very thin or degenerate polygons.
 - [#216], [#217], [#219], `h3_pg_migrate_pass_by_reference` no longer crashes the backend where `h3index` is already pass-by-value: it reads the type's `typbyval` and raises an error ([Bilal Kahraman], [Darafei Praliaskouski])
+- [#220], Enable `h3.strict` to reject invalid H3 cell arguments in cell-only functions ([Darafei Praliaskouski])
+- [#205], Convert H3 boundaries with antimeridian seam vertices using a larger WKB buffer ([Darafei Praliaskouski])
+- [#204], Reject stored distance dependents during upgrade instead of refreshing them with extension privileges; restart PostgreSQL and recreate or recompute affected objects ([Darafei Praliaskouski])
+- [#209], [#206], Bundle the pinned H3 source with releases for offline builds (reported by [Christoph Berg / Debian]; fixed by [Darafei Praliaskouski])
 
 ## [4.5.0] - 2026-06-08
 
@@ -363,6 +367,8 @@ avoid adding features or APIs which do not map onto the
 [#192]: https://github.com/postgis/h3-pg/issues/192
 [#194]: https://github.com/postgis/h3-pg/pull/194
 [#197]: https://github.com/postgis/h3-pg/pull/197
+[#221]: https://github.com/postgis/h3-pg/pull/221
+[#220]: https://github.com/postgis/h3-pg/pull/220
 [#203]: https://github.com/postgis/h3-pg/pull/203
 [#216]: https://github.com/postgis/h3-pg/issues/216
 [#217]: https://github.com/postgis/h3-pg/pull/217

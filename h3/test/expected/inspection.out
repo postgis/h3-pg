@@ -1,4 +1,54 @@
 \pset tuples_only on
+-- Inspection functions keep working on raw values and non-cell indexes.
+SELECT h3_get_resolution('0'::h3index) = 0;
+ t
+
+SELECT h3_get_base_cell_number('0'::h3index) = 0;
+ t
+
+SELECT h3_get_index_digit('0'::h3index, 1) >= 0;
+ t
+
+SELECT h3_is_res_class_iii('0'::h3index);
+ f
+
+SELECT h3_is_pentagon('0'::h3index);
+ f
+
+SELECT h3_is_pentagon((SELECT h3_origin_to_directed_edges('831c02fffffffff'::h3index) LIMIT 1));
+ f
+
+-- Index metadata accepts valid edges and vertices.
+SELECT h3_get_resolution(edge) = 3
+    AND h3_get_base_cell_number(edge) = h3_get_base_cell_number('831c02fffffffff'::h3index)
+    AND h3_get_index_digit(edge, 1) = h3_get_index_digit('831c02fffffffff'::h3index, 1)
+FROM (SELECT h3_origin_to_directed_edges('831c02fffffffff'::h3index) AS edge) AS edges;
+ t
+ t
+ t
+ t
+ t
+ t
+
+SELECT h3_get_resolution(vertex) = 3
+    AND h3_get_base_cell_number(vertex) = h3_get_base_cell_number('831c02fffffffff'::h3index)
+    AND h3_get_index_digit(vertex, 1) = h3_get_index_digit('831c02fffffffff'::h3index, 1)
+FROM (SELECT h3_cell_to_vertex('831c02fffffffff'::h3index, 0) AS vertex) AS vertices;
+ t
+
+SELECT h3_is_res_class_iii(edge)
+FROM (SELECT h3_origin_to_directed_edges('831c02fffffffff'::h3index) AS edge) AS edges;
+ t
+ t
+ t
+ t
+ t
+ t
+
+SELECT h3_is_res_class_iii(vertex)
+FROM (SELECT h3_cell_to_vertex('831c02fffffffff'::h3index, 0) AS vertex) AS vertices;
+ t
+
 -- neighbouring indexes (one hexagon, one pentagon) at resolution 3
 \set invalid '\'0\''
 \set hexagon '\'831c02fffffffff\'::h3index'

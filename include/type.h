@@ -49,7 +49,11 @@
 /* Macros for fetching arguments and returning results of h3 index type */
 
 #define PG_GETARG_H3INDEX(n) DatumGetH3Index(PG_GETARG_DATUM(n))
+/* Check once at argument fetch; default mode preserves H3's own behavior. */
+#define PG_GETARG_H3CELL(n) h3_get_arg_cell(PG_GETARG_DATUM(n))
 #define PG_RETURN_H3INDEX(x) return H3IndexGetDatum(x)
+
+H3Index h3_get_arg_cell(Datum arg);
 
 /* use origin resolution minus one when no resolution is given */
 #define PG_GETARG_OPTIONAL_RES(n, cell, offset) \

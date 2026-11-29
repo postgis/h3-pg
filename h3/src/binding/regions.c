@@ -294,7 +294,7 @@ h3_cells_to_multi_polygon(PG_FUNCTION_ARGS)
 		while (array_iterate(iterator, &value, &isnull))
 		{
 			if (!isnull)
-				h3set[i++] = DatumGetH3Index(value);
+				h3set[i++] = h3_get_arg_cell(value);
 		}
 		numHexes = i;
 
