@@ -29,81 +29,124 @@ CREATE OR REPLACE FUNCTION h3index_distance(h3index, h3index) RETURNS bigint
 COMMENT ON OPERATOR <-> (h3index, h3index) IS
   'Returns the distance in grid cells between the two indices after refining the coarser input to its center child at the finer resolution. Returns the maximum bigint value when gridDistance fails (e.g. near pentagons).';
 
+-- Catalog traversal cannot find calls inside string-body user functions.
+DO $$
+DECLARE
+    affected_columns text;
+BEGIN
+    WITH RECURSIVE distance_dependents(classid, objid) AS (
+        SELECT 'pg_operator'::regclass::oid, '<->(h3index,h3index)'::regoperator::oid
+        UNION
+        SELECT 'pg_proc'::regclass::oid, 'h3index_distance(h3index,h3index)'::regprocedure::oid
+        UNION
+        SELECT d.classid, d.objid
+        FROM distance_dependents dd
+        LEFT JOIN pg_rewrite r
+          ON dd.classid = 'pg_rewrite'::regclass
+         AND r.oid = dd.objid
+        LEFT JOIN pg_class v
+          ON v.oid = r.ev_class
+         AND v.relkind = 'v'
+        CROSS JOIN LATERAL (
+            VALUES (dd.classid, dd.objid),
+                   ('pg_class'::regclass::oid, v.oid)
+        ) AS src(classid, objid)
+        JOIN pg_depend d
+          ON d.refclassid = src.classid
+         AND d.refobjid = src.objid
+        WHERE src.objid IS NOT NULL
+          AND d.deptype IN ('n', 'a', 'i')
+    )
+    SELECT string_agg(
+        CASE WHEN base.attname IS NULL THEN
+            pg_catalog.format(
+                'generated column %I.%I.%I has no ordinary column for a no-op recompute; its owner must recompute it manually',
+                n.nspname, c.relname, a.attname
+            )
+        ELSE
+            pg_catalog.format(
+                'generated column %I.%I.%I; owner can recompute with: UPDATE %I.%I SET %I = %I;%s',
+                n.nspname, c.relname, a.attname, n.nspname, c.relname, base.attname, base.attname,
+                CASE WHEN matviews.statements IS NULL THEN ''
+                     ELSE E' Then refresh dependent materialized views: ' || matviews.statements
+                END
+            )
+        END, E'\n' ORDER BY n.nspname, c.relname, a.attname
+    )
+      INTO affected_columns
+      FROM distance_dependents dd
+      JOIN pg_attrdef ad
+        ON dd.classid = 'pg_attrdef'::regclass
+       AND dd.objid = ad.oid
+      JOIN pg_attribute a
+        ON a.attrelid = ad.adrelid
+       AND a.attnum = ad.adnum
+       AND a.attgenerated = 's'
+      JOIN pg_class c ON c.oid = ad.adrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      LEFT JOIN LATERAL (
+          WITH RECURSIVE dependent_views(relid, relkind, nspname, relname) AS (
+              SELECT view_class.oid, view_class.relkind, view_ns.nspname, view_class.relname
+              FROM pg_depend view_dep
+              JOIN pg_rewrite view_rule ON view_rule.oid = view_dep.objid
+              JOIN pg_class view_class ON view_class.oid = view_rule.ev_class
+              JOIN pg_namespace view_ns ON view_ns.oid = view_class.relnamespace
+              WHERE view_dep.classid = 'pg_rewrite'::regclass
+                AND view_dep.refclassid = 'pg_class'::regclass
+                AND view_dep.refobjid = ad.adrelid
+                AND view_dep.refobjsubid = ad.adnum
+                AND view_class.relkind IN ('v', 'm')
+              UNION
+              SELECT view_class.oid, view_class.relkind, view_ns.nspname, view_class.relname
+              FROM dependent_views parent_view
+              JOIN pg_depend view_dep
+                ON view_dep.refclassid = 'pg_class'::regclass
+               AND view_dep.refobjid = parent_view.relid
+              JOIN pg_rewrite view_rule ON view_rule.oid = view_dep.objid
+              JOIN pg_class view_class ON view_class.oid = view_rule.ev_class
+              JOIN pg_namespace view_ns ON view_ns.oid = view_class.relnamespace
+              WHERE view_dep.classid = 'pg_rewrite'::regclass
+                AND parent_view.relkind = 'v'
+                AND view_class.relkind IN ('v', 'm')
+          )
+          SELECT string_agg(
+              pg_catalog.format('REFRESH MATERIALIZED VIEW %I.%I;', nspname, relname),
+              ' '
+              ORDER BY nspname, relname
+          ) AS statements
+          FROM dependent_views
+          WHERE relkind = 'm'
+      ) matviews ON true
+      LEFT JOIN LATERAL (
+          SELECT a2.attname
+          FROM pg_attribute a2
+          WHERE a2.attrelid = c.oid
+            AND a2.attnum > 0
+            AND NOT a2.attisdropped
+            AND a2.attgenerated = ''
+            AND a2.attidentity <> 'a'
+          ORDER BY a2.attnum
+          LIMIT 1
+      ) base ON TRUE;
+
+    IF affected_columns IS NOT NULL THEN
+        RAISE WARNING 'h3 distance results in stored generated columns need recomputation by their table owners after this upgrade:%',
+            E'\n' || affected_columns;
+    END IF;
+END
+$$;
+
+-- PostgreSQL 10.21, 11.16, 12.11, 13.7, 14.3 and later sandbox REINDEX and
+-- REFRESH expressions as the index or materialized-view owner. A generated
+-- column recompute requires UPDATE and would run its triggers with our role.
+-- Catalog traversal cannot find calls inside string-body user functions.
 DO $$
 DECLARE
     dep_index RECORD;
-    dep_table RECORD;
     dep_matview RECORD;
     distance_op oid := '<->(h3index,h3index)'::regoperator;
     distance_fn oid := 'h3index_distance(h3index,h3index)'::regprocedure;
-    original_replication_role text := pg_catalog.current_setting('session_replication_role');
 BEGIN
-    /*
-     * Stored generated columns need their rows recomputed, but the extension
-     * upgrade must not fire arbitrary user UPDATE triggers while doing so.
-     */
-    PERFORM pg_catalog.set_config('session_replication_role', 'replica', true);
-    BEGIN
-        FOR dep_table IN
-            WITH RECURSIVE distance_dependents AS (
-                SELECT 'pg_operator'::regclass::oid AS classid, distance_op AS objid
-                UNION
-                SELECT 'pg_proc'::regclass::oid AS classid, distance_fn AS objid
-                UNION
-                SELECT d.classid, d.objid
-                FROM pg_depend d
-                JOIN distance_dependents dd
-                  ON d.refclassid = dd.classid
-                 AND d.refobjid = dd.objid
-                WHERE d.deptype IN ('n', 'a', 'i')
-            )
-            SELECT DISTINCT
-                c.oid::regclass AS relid,
-                base.attname AS base_attname
-            FROM distance_dependents dd
-            JOIN pg_attrdef ad
-                ON ad.oid = dd.objid
-            JOIN pg_attribute a
-                ON a.attrelid = ad.adrelid
-               AND a.attnum = ad.adnum
-               AND a.attgenerated = 's'
-            JOIN pg_class c
-                ON c.oid = ad.adrelid
-            JOIN LATERAL (
-                SELECT a2.attname
-                FROM pg_attribute a2
-                WHERE a2.attrelid = c.oid
-                  AND a2.attnum > 0
-                  AND NOT a2.attisdropped
-                  AND a2.attgenerated = ''
-                  AND a2.attidentity <> 'a'
-                ORDER BY a2.attnum
-                LIMIT 1
-            ) base ON TRUE
-            WHERE dd.classid = 'pg_attrdef'::regclass
-        LOOP
-            EXECUTE pg_catalog.format(
-                'UPDATE %s SET %I = %I',
-                dep_table.relid,
-                dep_table.base_attname,
-                dep_table.base_attname
-            );
-        END LOOP;
-    EXCEPTION
-        WHEN OTHERS THEN
-            PERFORM pg_catalog.set_config(
-                'session_replication_role',
-                original_replication_role,
-                true
-            );
-            RAISE;
-    END;
-    PERFORM pg_catalog.set_config(
-        'session_replication_role',
-        original_replication_role,
-        true
-    );
-
     FOR dep_index IN
         WITH RECURSIVE distance_dependents AS (
             SELECT 'pg_operator'::regclass::oid AS classid, distance_op AS objid
@@ -111,11 +154,22 @@ BEGIN
             SELECT 'pg_proc'::regclass::oid AS classid, distance_fn AS objid
             UNION
             SELECT d.classid, d.objid
-            FROM pg_depend d
-            JOIN distance_dependents dd
-              ON d.refclassid = dd.classid
-             AND d.refobjid = dd.objid
-            WHERE d.deptype IN ('n', 'a', 'i')
+            FROM distance_dependents dd
+            LEFT JOIN pg_rewrite r
+              ON dd.classid = 'pg_rewrite'::regclass
+             AND r.oid = dd.objid
+            LEFT JOIN pg_class v
+              ON v.oid = r.ev_class
+             AND v.relkind = 'v'
+            CROSS JOIN LATERAL (
+                VALUES (dd.classid, dd.objid),
+                       ('pg_class'::regclass::oid, v.oid)
+            ) AS src(classid, objid)
+            JOIN pg_depend d
+              ON d.refclassid = src.classid
+             AND d.refobjid = src.objid
+            WHERE src.objid IS NOT NULL
+              AND d.deptype IN ('n', 'a', 'i')
         )
         SELECT c.oid::regclass AS relid
         FROM distance_dependents dd
@@ -134,11 +188,22 @@ BEGIN
             SELECT 'pg_proc'::regclass::oid AS classid, distance_fn AS objid
             UNION
             SELECT d.classid, d.objid
-            FROM pg_depend d
-            JOIN distance_dependents dd
-              ON d.refclassid = dd.classid
-             AND d.refobjid = dd.objid
-            WHERE d.deptype IN ('n', 'a', 'i')
+            FROM distance_dependents dd
+            LEFT JOIN pg_rewrite r
+              ON dd.classid = 'pg_rewrite'::regclass
+             AND r.oid = dd.objid
+            LEFT JOIN pg_class v
+              ON v.oid = r.ev_class
+             AND v.relkind = 'v'
+            CROSS JOIN LATERAL (
+                VALUES (dd.classid, dd.objid),
+                       ('pg_class'::regclass::oid, v.oid)
+            ) AS src(classid, objid)
+            JOIN pg_depend d
+              ON d.refclassid = src.classid
+             AND d.refobjid = src.objid
+            WHERE src.objid IS NOT NULL
+              AND d.deptype IN ('n', 'a', 'i')
         )
         SELECT c.oid::regclass AS relid
         FROM distance_dependents dd
