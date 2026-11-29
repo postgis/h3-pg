@@ -1,5 +1,6 @@
 /*
  * Copyright 2023-2025 Zacharias Knudsen
+ * Copyright 2026 Darafei Praliaskouski
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -146,8 +147,14 @@ h3_polygon_to_cells(PG_FUNCTION_ARGS)
 
 		/* produce hexagons into allocated memory */
 		h3_assert(maxPolygonToCellsSize(&polygon, resolution, 0, &maxSize));
+		if (maxSize > MaxAllocSize / sizeof(H3Index))
+			ereport(ERROR, (errcode(ERRCODE_PROGRAM_LIMIT_EXCEEDED),
+							 errmsg("polygon fill result exceeds "
+								 "PostgreSQL's allocation limit"),
+							 errhint("Reduce the resolution or split the "
+								 "polygon into smaller areas.")));
 		indices = palloc_extended(maxSize * sizeof(H3Index),
-								  MCXT_ALLOC_HUGE | MCXT_ALLOC_ZERO);
+						  MCXT_ALLOC_HUGE | MCXT_ALLOC_ZERO);
 		h3_assert(polygonToCells(&polygon, resolution, 0, indices));
 
 		funcctx->user_fctx = indices;
@@ -242,8 +249,14 @@ h3_polygon_to_cells_experimental(PG_FUNCTION_ARGS)
 
 		/* produce hexagons into allocated memory */
 		h3_assert(maxPolygonToCellsSizeExperimental(&polygon, resolution, flags, &maxSize));
+		if (maxSize > MaxAllocSize / sizeof(H3Index))
+			ereport(ERROR, (errcode(ERRCODE_PROGRAM_LIMIT_EXCEEDED),
+							 errmsg("polygon fill result exceeds "
+								 "PostgreSQL's allocation limit"),
+							 errhint("Reduce the resolution or split the "
+								 "polygon into smaller areas.")));
 		indices = palloc_extended(maxSize * sizeof(H3Index),
-								  MCXT_ALLOC_HUGE | MCXT_ALLOC_ZERO);
+						  MCXT_ALLOC_HUGE | MCXT_ALLOC_ZERO);
 		h3_assert(polygonToCellsExperimental(&polygon, resolution, flags, maxSize, indices));
 
 		funcctx->user_fctx = indices;

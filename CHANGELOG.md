@@ -20,6 +20,7 @@ avoid adding features or APIs which do not map onto the
 
 ## [Unreleased]
 
+- [#221], Cap polygon fill allocations at PostgreSQL's per-allocation limit, with guidance to reduce resolution or split the area ([Darafei Praliaskouski])
 - Use `PG_MODULE_MAGIC_EXT` macro in PostgreSQL 18 and later ([#203], [Andreas Karlsson])
 - [#218], Bundle H3 4.6.0 ([Darafei Praliaskouski]):
   - new `h3_edge_to_vertexes(edge)` returns the start and end vertex of a directed edge;
