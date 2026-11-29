@@ -17,3 +17,10 @@
 
 -- complain if script is sourced in psql, rather than via CREATE EXTENSION
 \echo Use "ALTER EXTENSION h3 UPDATE TO 'unreleased'" to load this file. \quit
+
+--@ availability: unreleased
+CREATE OR REPLACE FUNCTION
+    h3_edge_to_vertexes(edge h3index, OUT start_vertex h3index, OUT end_vertex h3index) RETURNS record
+AS 'h3' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE; COMMENT ON FUNCTION
+    h3_edge_to_vertexes(edge h3index)
+IS 'Returns the H3 indexes of the start and end vertices in directed-edge order.';

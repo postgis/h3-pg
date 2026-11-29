@@ -145,6 +145,9 @@ FROM h3_grid_ring('831c02fffffffff'::h3index, 1) AS r;
 SELECT h3_directed_edge_to_cells(h3_reverse_directed_edge('1180326b885fffff'::h3index))
     = ('880326b887fffff'::h3index, '880326b885fffff'::h3index);
 
+SELECT h3_is_valid_vertex(start_vertex) AND h3_is_valid_vertex(end_vertex)
+FROM h3_edge_to_vertexes('1180326b885fffff'::h3index);
+
 SELECT op_dist = 1 AND fn_dist = 1 FROM h3_distance_view;
 
 DROP VIEW h3_distance_view;

@@ -9,8 +9,9 @@ on:
 jobs:
   linux:
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-22.04]
+        os: [ubuntu-24.04, ubuntu-26.04]
         pg: [19, 18, 17, 16, 15, 14]
         config: [Release, Debug]
 
@@ -29,14 +30,15 @@ jobs:
 
       - name: Setup PostgreSQL
         run: |
-          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -p -i -v ${{ matrix.pg }}
-          sudo apt-get -y install postgresql-${{ matrix.pg }}-postgis-3
-          sudo -u postgres -i createuser --superuser runner
-          sudo -u postgres -i createdb runner
-          psql -c "CREATE EXTENSION postgis; CREATE EXTENSION postgis_raster;"
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get -o Acquire::Retries=3 -y install \
+            postgresql-${{ matrix.pg }} postgresql-server-dev-${{ matrix.pg }} \
+            postgresql-${{ matrix.pg }}-postgis-3
 
       - name: Generate
-        run: cmake -B build -DCMAKE_BUILD_TYPE=${{ matrix.config }}
+        run: >-
+          cmake -B build -DCMAKE_BUILD_TYPE=${{ matrix.config }}
+          -DPostgreSQL_CONFIG=/usr/lib/postgresql/${{ matrix.pg }}/bin/pg_config
 
       - name: Build
         run: cmake --build build
@@ -45,8 +47,6 @@ jobs:
         run: sudo cmake --install build --component h3-pg
 
       - name: Test
-        env:
-          PGHOST: /var/run/postgresql
         run: ctest --test-dir build --output-on-failure --build-config ${{ matrix.config }}
 
       - name: Print regression diffs

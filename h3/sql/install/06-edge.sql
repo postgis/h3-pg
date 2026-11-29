@@ -81,3 +81,10 @@ CREATE OR REPLACE FUNCTION
 AS 'h3' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE; COMMENT ON FUNCTION
     h3_reverse_directed_edge(edge h3index)
 IS 'Returns the directed edge with origin and destination cells reversed.';
+
+--@ availability: unreleased
+CREATE OR REPLACE FUNCTION
+    h3_edge_to_vertexes(edge h3index, OUT start_vertex h3index, OUT end_vertex h3index) RETURNS record
+AS 'h3' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE; COMMENT ON FUNCTION
+    h3_edge_to_vertexes(edge h3index)
+IS 'Returns the H3 indexes of the start and end vertices in directed-edge order.';

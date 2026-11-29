@@ -8,18 +8,20 @@ on:
 
 jobs:
   pgxn:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
 
     steps:
       - uses: actions/checkout@v4
 
       - name: Install PGXN Client
-        run: sudo pip install pgxnclient
+        run: pipx install pgxnclient
 
-      - name: Install PostgreSQL 14 + PostGIS dependencies (PGXN smoke test)
+      - name: Install PostgreSQL 18 + PostGIS dependencies (PGXN smoke test)
         run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get update
-          sudo apt-get install postgresql-server-dev-14 postgis
+          sudo apt-get -o Acquire::Retries=3 -y install \
+            postgresql-18 postgresql-server-dev-18 postgresql-18-postgis-3
 
       - name: Prepare PostgreSQL
         run: |
@@ -32,7 +34,7 @@ jobs:
         run: scripts/bundle
 
       - name: Install
-        run: sudo pgxn install ./h3-*.zip
+        run: sudo "$(command -v pgxn)" install ./h3-*.zip
 
       - name: Load
         run: |

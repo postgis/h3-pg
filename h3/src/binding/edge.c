@@ -1,5 +1,6 @@
 /*
  * Copyright 2023-2024 Zacharias Knudsen
+ * Copyright 2026 Darafei Praliaskouski <me@komzpa.net>
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,6 +41,21 @@ PGDLLEXPORT PG_FUNCTION_INFO_V1(h3_directed_edge_to_cells);
 PGDLLEXPORT PG_FUNCTION_INFO_V1(h3_origin_to_directed_edges);
 PGDLLEXPORT PG_FUNCTION_INFO_V1(h3_directed_edge_to_boundary);
 PGDLLEXPORT PG_FUNCTION_INFO_V1(h3_reverse_directed_edge);
+PGDLLEXPORT PG_FUNCTION_INFO_V1(h3_edge_to_vertexes);
+
+/* Builds the two-column h3index record both pair-returning functions use. */
+static Datum
+edge_index_pair(FunctionCallInfo fcinfo, H3Index first, H3Index second)
+{
+	TupleDesc	tuple_desc;
+	Datum		values[2] = {H3IndexGetDatum(first), H3IndexGetDatum(second)};
+	bool		nulls[2] = {false};
+	HeapTuple	tuple;
+
+	ENSURE_TYPEFUNC_COMPOSITE(get_call_result_type(fcinfo, NULL, &tuple_desc));
+	tuple = heap_form_tuple(BlessTupleDesc(tuple_desc), values, nulls);
+	return HeapTupleGetDatum(tuple);
+}
 
 /* Returns whether or not the provided H3 cell indexes are neighbors. */
 Datum
@@ -105,26 +121,11 @@ h3_get_directed_edge_destination(PG_FUNCTION_ARGS)
 Datum
 h3_directed_edge_to_cells(PG_FUNCTION_ARGS)
 {
-	TupleDesc	tuple_desc;
-	Datum		values[2];
-	bool		nulls[2] = {false};
-	HeapTuple	tuple;
-	Datum		result;
-
 	H3Index		edge = PG_GETARG_H3INDEX(0);
-	H3Index    *cells = palloc(2 * sizeof(H3Index));
+	H3Index		cells[2];
 
 	h3_assert(directedEdgeToCells(edge, cells));
-
-	ENSURE_TYPEFUNC_COMPOSITE(get_call_result_type(fcinfo, NULL, &tuple_desc));
-
-	values[0] = H3IndexGetDatum(cells[0]);
-	values[1] = H3IndexGetDatum(cells[1]);
-
-	tuple_desc = BlessTupleDesc(tuple_desc);
-	tuple = heap_form_tuple(tuple_desc, values, nulls);
-	result = HeapTupleGetDatum(tuple);
-	PG_RETURN_DATUM(result);
+	PG_RETURN_DATUM(edge_index_pair(fcinfo, cells[0], cells[1]));
 }
 
 /* Provides all of the unidirectional edges from the current H3Index. */
@@ -186,4 +187,16 @@ h3_reverse_directed_edge(PG_FUNCTION_ARGS)
 	h3_assert(reverseDirectedEdge(edge, &reversed));
 
 	PG_RETURN_H3INDEX(reversed);
+}
+
+/* Returns the start and end vertex indexes of a directed edge. */
+Datum
+h3_edge_to_vertexes(PG_FUNCTION_ARGS)
+{
+	H3Index		edge = PG_GETARG_H3INDEX(0);
+	H3Index		start;
+	H3Index		end;
+
+	h3_assert(edgeToVertexes(edge, &start, &end));
+	PG_RETURN_DATUM(edge_index_pair(fcinfo, start, end));
 }

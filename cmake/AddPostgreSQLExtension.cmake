@@ -307,7 +307,11 @@ function(PostgreSQL_add_extension LIBRARY_NAME)
         # Let old local development installs marked as "unreleased" move to
         # the generated development version, and later to the real release.
         set(EXTENSION_UNRELEASED_TRANSITION_EMITTED TRUE)
-        PostgreSQL_append_update_transition("unreleased")
+        # An explicit unreleased-to-unreleased update file carries any SQL
+        # needed by this extension. Do not replace it with the generic no-op.
+        if(NOT UPDATE_OUTPUT_NAME MATCHES "^${EXTENSION_NAME}--unreleased--${EXTENSION_VERSION}\\.sql$")
+          PostgreSQL_append_update_transition("unreleased")
+        endif()
       endif()
     endif()
 
