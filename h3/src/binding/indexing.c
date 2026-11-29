@@ -76,7 +76,7 @@ h3_cell_to_latlng(PG_FUNCTION_ARGS)
 {
 	LatLng		center;
 	Point	   *point = palloc(sizeof(Point));
-	H3Index		cell = PG_GETARG_H3INDEX(0);
+	H3Index		cell = PG_GETARG_H3CELL(0);
 
 	h3_assert(cellToLatLng(cell, &center));
 
@@ -90,7 +90,7 @@ h3_cell_to_latlng(PG_FUNCTION_ARGS)
 Datum
 h3_cell_to_boundary(PG_FUNCTION_ARGS)
 {
-	H3Index		cell = PG_GETARG_H3INDEX(0);
+	H3Index		cell = PG_GETARG_H3CELL(0);
 
 	double		delta,
 				firstLon,

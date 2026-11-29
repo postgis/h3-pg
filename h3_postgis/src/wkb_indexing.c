@@ -69,7 +69,7 @@ void
 Datum
 h3_cell_to_boundary_wkb(PG_FUNCTION_ARGS)
 {
-	H3Index		cell = PG_GETARG_H3INDEX(0);
+	H3Index		cell = PG_GETARG_H3CELL(0);
 
 	bytea	   *wkb;
 	CellBoundary boundary;

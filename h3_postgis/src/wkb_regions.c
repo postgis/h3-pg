@@ -331,7 +331,7 @@ h3_cells_to_multi_polygon_wkb(PG_FUNCTION_ARGS)
 	while (array_iterate(iterator, &value, &isnull))
 	{
 		if (!isnull)
-			h3set[numHexes++] = DatumGetH3Index(value);
+			h3set[numHexes++] = h3_get_arg_cell(value);
 	}
 
 	if (numHexes > 0 && h3set[0])

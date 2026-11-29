@@ -46,7 +46,7 @@ Datum
 h3_cell_to_parent(PG_FUNCTION_ARGS)
 {
 	H3Index		parent;
-	H3Index		origin = PG_GETARG_H3INDEX(0);
+	H3Index		origin = PG_GETARG_H3CELL(0);
 	int			resolution = PG_GETARG_OPTIONAL_RES(1, origin, -1);
 
 	h3_assert(cellToParent(origin, resolution, &parent));
@@ -66,7 +66,7 @@ h3_cell_to_children(PG_FUNCTION_ARGS)
 		H3ChildrenFctx *user_fctx = palloc(sizeof(H3ChildrenFctx));
 
 		/* Stream children in the same order defined by childPosToCell(). */
-		user_fctx->parent = PG_GETARG_H3INDEX(0);
+		user_fctx->parent = PG_GETARG_H3CELL(0);
 		user_fctx->child_resolution = PG_GETARG_OPTIONAL_RES(1, user_fctx->parent, 1);
 		user_fctx->next_child_pos = 0;
 
@@ -108,7 +108,7 @@ Datum
 h3_cell_to_center_child(PG_FUNCTION_ARGS)
 {
 	H3Index		child;
-	H3Index		origin = PG_GETARG_H3INDEX(0);
+	H3Index		origin = PG_GETARG_H3CELL(0);
 	int			resolution = PG_GETARG_OPTIONAL_RES(1, origin, 1);
 
 	h3_assert(cellToCenterChild(origin, resolution, &child));
@@ -119,7 +119,7 @@ h3_cell_to_center_child(PG_FUNCTION_ARGS)
 Datum
 h3_cell_to_child_pos(PG_FUNCTION_ARGS)
 {
-	H3Index		child = PG_GETARG_H3INDEX(0);
+	H3Index		child = PG_GETARG_H3CELL(0);
 	int			parentRes = PG_GETARG_INT32(1);
 	int64_t		childPos;
 
@@ -132,7 +132,7 @@ Datum
 h3_child_pos_to_cell(PG_FUNCTION_ARGS)
 {
 	int64_t		childPos = PG_GETARG_INT64(0);
-	H3Index		parent = PG_GETARG_H3INDEX(1);
+	H3Index		parent = PG_GETARG_H3CELL(1);
 	int			childRes = PG_GETARG_INT32(2);
 	H3Index		child;
 
@@ -164,7 +164,7 @@ h3_compact_cells(PG_FUNCTION_ARGS)
 		while (array_iterate(iterator, &value, &isnull))
 		{
 			if (!isnull)
-				h3set[i++] = DatumGetH3Index(value);
+				h3set[i++] = h3_get_arg_cell(value);
 		}
 		max = i;
 
@@ -208,7 +208,7 @@ h3_uncompact_cells(PG_FUNCTION_ARGS)
 		while (array_iterate(iterator, &value, &isnull))
 		{
 			if (!isnull)
-				compactedSet[i++] = DatumGetH3Index(value);
+				compactedSet[i++] = h3_get_arg_cell(value);
 		}
 		numCompacted = i;
 

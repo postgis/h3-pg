@@ -352,6 +352,9 @@ WHERE ABS(ABS(ST_X(p)) - 180) < :epsilon;
 --
 -- Test h3_cells_to_multi_polygon_wkb
 --
+SELECT h3_cells_to_multi_polygon_wkb(ARRAY['1'::h3index]);
+ERROR:  H3 error 5: Cell argument was not valid
+HINT:  https://h3geo.org/docs/library/errors#table-of-error-codes
 -- polygon is split in 4 polygons with 1 hole each
 WITH split AS (
          SELECT h3_cells_to_multi_polygon_wkb(
