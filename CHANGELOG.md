@@ -26,6 +26,7 @@ avoid adding features or APIs which do not map onto the
   - `h3_cell_area` no longer loses precision for cells that cross the antimeridian;
   - `h3_cell_to_latlng` and `h3_cell_to_boundary` keep their latitude precision near the poles;
   - `h3_polygon_to_cells_experimental` no longer takes unbounded time on very thin or degenerate polygons.
+- [#205], Convert H3 boundaries with antimeridian seam vertices using a larger WKB buffer ([Darafei Praliaskouski / OSGeo])
 
 ## [4.5.0] - 2026-06-08
 
@@ -363,6 +364,8 @@ avoid adding features or APIs which do not map onto the
 [#194]: https://github.com/postgis/h3-pg/pull/194
 [#197]: https://github.com/postgis/h3-pg/pull/197
 [#203]: https://github.com/postgis/h3-pg/pull/203
+[#205]: https://github.com/postgis/h3-pg/pull/205
+[Darafei Praliaskouski / OSGeo]: https://github.com/Komzpa
 [Abel Vázquez Montoro]: https://github.com/AbelVM
 [Andreas Karlsson]: https://github.com/jeltz
 [Darafei Praliaskouski]: https://github.com/Komzpa
