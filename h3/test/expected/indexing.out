@@ -34,6 +34,14 @@ SELECT h3_latlng_to_cell(g, r) = :pentagon FROM (
 ) AS q;
  t
 
+-- cell functions reject a value that is not a valid H3 cell
+SELECT h3_is_valid_cell('1'::h3index);
+ f
+
+SELECT h3_cell_to_latlng('1'::h3index);
+ERROR:  Invalid H3 cell index
+SELECT h3_cell_to_boundary('1'::h3index);
+ERROR:  Invalid H3 cell index
 --
 -- TEST h3_cell_to_boundary
 --

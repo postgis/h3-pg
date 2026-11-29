@@ -1,5 +1,24 @@
 \pset tuples_only on
 
+-- Index metadata functions reject malformed indexes; cell-only functions reject non-cells
+SELECT h3_get_resolution('1'::h3index);
+SELECT h3_get_base_cell_number('1'::h3index);
+SELECT h3_get_index_digit('1'::h3index, 1);
+SELECT h3_is_res_class_iii('1'::h3index);
+SELECT h3_is_pentagon('1'::h3index);
+SELECT h3_get_icosahedron_faces('1'::h3index);
+
+-- Index metadata accepts valid edges and vertices.
+SELECT h3_get_resolution(edge) = 3
+    AND h3_get_base_cell_number(edge) = h3_get_base_cell_number('831c02fffffffff'::h3index)
+    AND h3_get_index_digit(edge, 1) = h3_get_index_digit('831c02fffffffff'::h3index, 1)
+FROM (SELECT h3_origin_to_directed_edges('831c02fffffffff'::h3index) AS edge) AS edges;
+SELECT h3_get_resolution(vertex) = 3
+    AND h3_get_base_cell_number(vertex) = h3_get_base_cell_number('831c02fffffffff'::h3index)
+    AND h3_get_index_digit(vertex, 1) = h3_get_index_digit('831c02fffffffff'::h3index, 1)
+FROM (SELECT h3_cell_to_vertex('831c02fffffffff'::h3index, 0) AS vertex) AS vertices;
+
+
 -- neighbouring indexes (one hexagon, one pentagon) at resolution 3
 \set invalid '\'0\''
 \set hexagon '\'831c02fffffffff\'::h3index'

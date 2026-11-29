@@ -57,9 +57,9 @@ h3_get_hexagon_area_avg(PG_FUNCTION_ARGS)
 Datum
 h3_cell_area(PG_FUNCTION_ARGS)
 {
-	H3Index		cell = PG_GETARG_H3INDEX(0);
-	char	   *unit = text_to_cstring(PG_GETARG_TEXT_PP(1));
-	double		area;
+	H3Index cell = PG_GETARG_H3CELL(0);
+	char *unit = text_to_cstring(PG_GETARG_TEXT_PP(1));
+	double area;
 
 	if (strcmp(unit, "rads^2") == 0)
 		h3_assert(cellAreaRads2(cell, &area));
@@ -68,7 +68,8 @@ h3_cell_area(PG_FUNCTION_ARGS)
 	else if (strcmp(unit, "m^2") == 0)
 		h3_assert(cellAreaM2(cell, &area));
 	else
-		ASSERT(0, ERRCODE_INVALID_PARAMETER_VALUE, "Unit must be m^2, km^2 or rads^2.");
+		ASSERT(0, ERRCODE_INVALID_PARAMETER_VALUE,
+			   "Unit must be m^2, km^2 or rads^2.");
 
 	PG_RETURN_FLOAT8(area);
 }

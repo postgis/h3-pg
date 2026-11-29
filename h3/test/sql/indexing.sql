@@ -30,6 +30,11 @@ SELECT h3_latlng_to_cell(g, r) = :pentagon FROM (
     SELECT h3_cell_to_latlng(:pentagon) AS g, h3_get_resolution(:pentagon) AS r
 ) AS q;
 
+-- cell functions reject a value that is not a valid H3 cell
+SELECT h3_is_valid_cell('1'::h3index);
+SELECT h3_cell_to_latlng('1'::h3index);
+SELECT h3_cell_to_boundary('1'::h3index);
+
 --
 -- TEST h3_cell_to_boundary
 --

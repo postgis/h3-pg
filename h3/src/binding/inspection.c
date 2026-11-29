@@ -39,8 +39,8 @@ PGDLLEXPORT PG_FUNCTION_INFO_V1(h3_get_icosahedron_faces);
 Datum
 h3_get_resolution(PG_FUNCTION_ARGS)
 {
-	H3Index		hex = PG_GETARG_H3INDEX(0);
-	int32_t		resolution = getResolution(hex);
+	H3Index hex = PG_GETARG_H3INDEX_VALID(0);
+	int32_t resolution = getResolution(hex);
 
 	PG_RETURN_INT32(resolution);
 }
@@ -49,8 +49,8 @@ h3_get_resolution(PG_FUNCTION_ARGS)
 Datum
 h3_get_base_cell_number(PG_FUNCTION_ARGS)
 {
-	H3Index		hex = PG_GETARG_H3INDEX(0);
-	int32_t		result = getBaseCellNumber(hex);
+	H3Index hex = PG_GETARG_H3INDEX_VALID(0);
+	int32_t result = getBaseCellNumber(hex);
 
 	PG_RETURN_INT32(result);
 }
@@ -59,9 +59,9 @@ h3_get_base_cell_number(PG_FUNCTION_ARGS)
 Datum
 h3_get_index_digit(PG_FUNCTION_ARGS)
 {
-	H3Index		hex = PG_GETARG_H3INDEX(0);
-	int32_t		resolution = PG_GETARG_INT32(1);
-	int			digit;
+	H3Index hex = PG_GETARG_H3INDEX_VALID(0);
+	int32_t resolution = PG_GETARG_INT32(1);
+	int digit;
 
 	h3_assert(getIndexDigit(hex, resolution, &digit));
 
@@ -147,8 +147,8 @@ h3_is_valid_index(PG_FUNCTION_ARGS)
 Datum
 h3_is_res_class_iii(PG_FUNCTION_ARGS)
 {
-	H3Index		hex = PG_GETARG_H3INDEX(0);
-	bool		result = isResClassIII(hex);
+	H3Index hex = PG_GETARG_H3CELL(0);
+	bool result = isResClassIII(hex);
 
 	PG_RETURN_BOOL(result);
 }
@@ -157,8 +157,8 @@ h3_is_res_class_iii(PG_FUNCTION_ARGS)
 Datum
 h3_is_pentagon(PG_FUNCTION_ARGS)
 {
-	H3Index		hex = PG_GETARG_H3INDEX(0);
-	bool		result = isPentagon(hex);
+	H3Index hex = PG_GETARG_H3CELL(0);
+	bool result = isPentagon(hex);
 
 	PG_RETURN_BOOL(result);
 }
@@ -178,7 +178,7 @@ h3_get_icosahedron_faces(PG_FUNCTION_ARGS)
 	ArrayType  *result;
 	int			nelems = 0;
 
-	H3Index		hex = PG_GETARG_H3INDEX(0);
+	H3Index hex = PG_GETARG_H3CELL(0);
 
 	h3_assert(maxFaceCount(hex, &maxFaces));
 
@@ -188,9 +188,8 @@ h3_get_icosahedron_faces(PG_FUNCTION_ARGS)
 
 	h3_assert(getIcosahedronFaces(hex, faces));
 
-	for (int i = 0; i < maxFaces; i++)
-	{
-		int			face = faces[i];
+	for (int i = 0; i < maxFaces; i++) {
+		int face = faces[i];
 
 		/* add any valid face to result array */
 		if (face > -1)

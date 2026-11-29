@@ -35,8 +35,8 @@ Datum
 h3_cell_to_vertex(PG_FUNCTION_ARGS)
 {
 	H3Index		vertex;
-	H3Index		cell = PG_GETARG_H3INDEX(0);
-	int			vertexNum = PG_GETARG_INT32(1);
+	H3Index cell = PG_GETARG_H3CELL(0);
+	int vertexNum = PG_GETARG_INT32(1);
 
 	h3_assert(cellToVertex(cell, vertexNum, &vertex));
 
@@ -63,7 +63,7 @@ h3_cell_to_vertexes(PG_FUNCTION_ARGS)
 
 		/* BEGIN One-time setup code */
 
-		H3Index		cell = PG_GETARG_H3INDEX(0);
+		H3Index cell = PG_GETARG_H3CELL(0);
 
 		maxSize = 6;
 		size = maxSize * sizeof(H3Index);

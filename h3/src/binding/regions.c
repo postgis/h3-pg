@@ -284,14 +284,17 @@ h3_cells_to_multi_polygon(PG_FUNCTION_ARGS)
 		/* Extract data from array into h3set, and wipe compactedSet memory */
 		while (array_iterate(iterator, &value, &isnull))
 		{
-			if (!isnull)
-				h3set[i++] = DatumGetH3Index(value);
+			if (!isnull) {
+				H3Index cell = h3_get_arg_cell(value);
+				h3set[i++] = cell;
+			}
 		}
 		numHexes = i;
 
 		/* produce hexagons into allocated memory */
 		linkedPolygon = palloc0(sizeof(LinkedGeoPolygon));
-		h3_assert(cellsToLinkedMultiPolygon(h3set, numHexes, linkedPolygon));
+		h3_assert(
+			cellsToLinkedMultiPolygon(h3set, numHexes, linkedPolygon));
 
 		ENSURE_TYPEFUNC_COMPOSITE(get_call_result_type(fcinfo, NULL, &tuple_desc));
 

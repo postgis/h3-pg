@@ -62,8 +62,8 @@ Datum
 h3_are_neighbor_cells(PG_FUNCTION_ARGS)
 {
 	int			neighboring;
-	H3Index		origin = PG_GETARG_H3INDEX(0);
-	H3Index		destination = PG_GETARG_H3INDEX(1);
+	H3Index origin = PG_GETARG_H3CELL(0);
+	H3Index destination = PG_GETARG_H3CELL(1);
 
 	h3_assert(areNeighborCells(origin, destination, &neighboring));
 
@@ -75,8 +75,8 @@ Datum
 h3_cells_to_directed_edge(PG_FUNCTION_ARGS)
 {
 	H3Index		edge;
-	H3Index		origin = PG_GETARG_H3INDEX(0);
-	H3Index		destination = PG_GETARG_H3INDEX(1);
+	H3Index origin = PG_GETARG_H3CELL(0);
+	H3Index destination = PG_GETARG_H3CELL(1);
 
 	h3_assert(cellsToDirectedEdge(origin, destination, &edge));
 
@@ -139,8 +139,8 @@ h3_origin_to_directed_edges(PG_FUNCTION_ARGS)
 		MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
 
 		int			max = 6;
-		H3Index		origin = PG_GETARG_H3INDEX(0);
-		H3Index    *edges = palloc(max * sizeof(H3Index));
+		H3Index origin = PG_GETARG_H3CELL(0);
+		H3Index *edges = palloc(max * sizeof(H3Index));
 
 		h3_assert(originToDirectedEdges(origin, edges));
 

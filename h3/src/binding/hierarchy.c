@@ -46,8 +46,8 @@ Datum
 h3_cell_to_parent(PG_FUNCTION_ARGS)
 {
 	H3Index		parent;
-	H3Index		origin = PG_GETARG_H3INDEX(0);
-	int			resolution = PG_GETARG_OPTIONAL_RES(1, origin, -1);
+	H3Index origin = PG_GETARG_H3CELL(0);
+	int resolution = PG_GETARG_OPTIONAL_RES(1, origin, -1);
 
 	h3_assert(cellToParent(origin, resolution, &parent));
 
@@ -66,15 +66,14 @@ h3_cell_to_children(PG_FUNCTION_ARGS)
 		H3ChildrenFctx *user_fctx = palloc(sizeof(H3ChildrenFctx));
 
 		/* Stream children in the same order defined by childPosToCell(). */
-		user_fctx->parent = PG_GETARG_H3INDEX(0);
-		user_fctx->child_resolution = PG_GETARG_OPTIONAL_RES(1, user_fctx->parent, 1);
+		user_fctx->parent = PG_GETARG_H3CELL(0);
+		user_fctx->child_resolution =
+			PG_GETARG_OPTIONAL_RES(1, user_fctx->parent, 1);
 		user_fctx->next_child_pos = 0;
 
-		h3_assert(cellToChildrenSize(
-			user_fctx->parent,
-			user_fctx->child_resolution,
-			&user_fctx->child_count
-		));
+		h3_assert(cellToChildrenSize(user_fctx->parent,
+									 user_fctx->child_resolution,
+									 &user_fctx->child_count));
 
 		funcctx->user_fctx = user_fctx;
 		funcctx->max_calls = user_fctx->child_count;
@@ -108,8 +107,8 @@ Datum
 h3_cell_to_center_child(PG_FUNCTION_ARGS)
 {
 	H3Index		child;
-	H3Index		origin = PG_GETARG_H3INDEX(0);
-	int			resolution = PG_GETARG_OPTIONAL_RES(1, origin, 1);
+	H3Index origin = PG_GETARG_H3CELL(0);
+	int resolution = PG_GETARG_OPTIONAL_RES(1, origin, 1);
 
 	h3_assert(cellToCenterChild(origin, resolution, &child));
 
@@ -119,9 +118,9 @@ h3_cell_to_center_child(PG_FUNCTION_ARGS)
 Datum
 h3_cell_to_child_pos(PG_FUNCTION_ARGS)
 {
-	H3Index		child = PG_GETARG_H3INDEX(0);
-	int			parentRes = PG_GETARG_INT32(1);
-	int64_t		childPos;
+	H3Index child = PG_GETARG_H3CELL(0);
+	int parentRes = PG_GETARG_INT32(1);
+	int64_t childPos;
 
 	h3_assert(cellToChildPos(child, parentRes, &childPos));
 
@@ -132,9 +131,9 @@ Datum
 h3_child_pos_to_cell(PG_FUNCTION_ARGS)
 {
 	int64_t		childPos = PG_GETARG_INT64(0);
-	H3Index		parent = PG_GETARG_H3INDEX(1);
-	int			childRes = PG_GETARG_INT32(2);
-	H3Index		child;
+	H3Index parent = PG_GETARG_H3CELL(1);
+	int childRes = PG_GETARG_INT32(2);
+	H3Index child;
 
 	h3_assert(childPosToCell(childPos, parent, childRes, &child));
 
@@ -163,8 +162,10 @@ h3_compact_cells(PG_FUNCTION_ARGS)
 		/* Extract data from array into h3set, and wipe compactedSet memory */
 		while (array_iterate(iterator, &value, &isnull))
 		{
-			if (!isnull)
-				h3set[i++] = DatumGetH3Index(value);
+			if (!isnull) {
+				H3Index cell = h3_get_arg_cell(value);
+				h3set[i++] = cell;
+			}
 		}
 		max = i;
 
@@ -207,34 +208,33 @@ h3_uncompact_cells(PG_FUNCTION_ARGS)
 		 */
 		while (array_iterate(iterator, &value, &isnull))
 		{
-			if (!isnull)
-				compactedSet[i++] = DatumGetH3Index(value);
+			if (!isnull) {
+				H3Index cell = h3_get_arg_cell(value);
+				compactedSet[i++] = cell;
+			}
 		}
 		numCompacted = i;
 
-		if (PG_NARGS() == 2)
-		{
+		if (PG_NARGS() == 2) {
 			resolution = PG_GETARG_INT32(1);
-		}
-		else
-		{
+		} else {
 			/* resolution parameter not set */
-			int			highRes = 0;
+			int highRes = 0;
 
 			/* Find highest resolution in the given set */
-			for (int i = 0; i < numCompacted; i++)
-			{
-				int			curRes = getResolution(compactedSet[i]);
+			for (int i = 0; i < numCompacted; i++) {
+				int curRes = getResolution(compactedSet[i]);
 
 				if (curRes > highRes)
 					highRes = curRes;
 			}
 
 			/*
-			 * If the highest resolution is the maximun allowed, uncompact to
-			 * that
+			 * If the highest resolution is the maximun allowed, uncompact
+			 * to that
 			 */
-			/* Else uncompact one step further than the highest resolution */
+			/* Else uncompact one step further than the highest resolution
+			 */
 			resolution = (highRes == 15 ? highRes : highRes + 1);
 		}
 
