@@ -9,12 +9,28 @@ SELECT h3_get_extension_version() ~ '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?
 --
 -- TEST h3_pg_migrate_pass_by_reference
 --
--- Nothing to migrate where h3index is already pass-by-value, so the function
--- must say so rather than dereference the cell as a pointer (see issue #31,
--- where doing so segfaulted the backend during constant folding).
+-- Pass-by-value h3index values must be rejected before dereferencing the
+-- datum. Pass-by-reference h3index values are returned unchanged. See issue
+-- #31, where dereferencing a pass-by-value datum segfaulted during folding.
 --
-SELECT h3_pg_migrate_pass_by_reference('0x85283473fffffff'::h3index);
-ERROR:  h3index is already pass-by-value in this database
+DO $$
+DECLARE
+    cell h3index := '0x85283473fffffff'::h3index;
+    byval boolean;
+BEGIN
+    SELECT typbyval INTO byval FROM pg_type WHERE oid = 'h3index'::regtype;
+    IF byval THEN
+        BEGIN
+            PERFORM h3_pg_migrate_pass_by_reference(cell);
+            RAISE EXCEPTION 'expected pass-by-value h3index to be rejected';
+        EXCEPTION WHEN object_not_in_prerequisite_state THEN
+            NULL;
+        END;
+    ELSIF h3_pg_migrate_pass_by_reference(cell) <> cell THEN
+        RAISE EXCEPTION 'pass-by-reference h3index changed during migration';
+    END IF;
+END;
+$$;
 --
 -- TEST upgrading from 4.2.3 with dependent distance objects
 --
