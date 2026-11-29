@@ -30,7 +30,7 @@ avoid adding features or APIs which do not map onto the
 - [#220], Enable `h3.strict` to reject invalid H3 cell arguments in cell-only functions ([Darafei Praliaskouski])
 - [#205], Check WKB capacity when antimeridian splits add synthetic vertices; no known H3 boundary reaches the limit ([Darafei Praliaskouski])
 - [#204], Refresh catalog-visible distance-dependent indexes and materialized views during upgrade, and warn owners to recompute stored generated columns and refresh their dependent materialized views ([Darafei Praliaskouski])
-- [#209], [#206], Bundle the pinned H3 source with releases for offline builds (reported by [Christoph Berg / Debian]; fixed by [Darafei Praliaskouski])
+- [#209], [#206], Attach `h3-X.tar.gz` with pinned H3 sources for offline builds; packagers should use it instead of GitHub's tag archive (reported by [Christoph Berg / Debian]; fixed by [Darafei Praliaskouski])
 
 ## [4.5.0] - 2026-06-08
 
@@ -371,6 +371,8 @@ avoid adding features or APIs which do not map onto the
 [#220]: https://github.com/postgis/h3-pg/pull/220
 [#203]: https://github.com/postgis/h3-pg/pull/203
 [#204]: https://github.com/postgis/h3-pg/pull/204
+[#206]: https://github.com/postgis/h3-pg/issues/206
+[#209]: https://github.com/postgis/h3-pg/pull/209
 [#216]: https://github.com/postgis/h3-pg/issues/216
 [#217]: https://github.com/postgis/h3-pg/pull/217
 [#219]: https://github.com/postgis/h3-pg/pull/219
@@ -378,6 +380,7 @@ avoid adding features or APIs which do not map onto the
 [Abel Vázquez Montoro]: https://github.com/AbelVM
 [Andreas Karlsson]: https://github.com/jeltz
 [Bilal Kahraman]: https://github.com/BilalKam
+[Christoph Berg / Debian]: https://github.com/df7cb
 [Darafei Praliaskouski]: https://github.com/Komzpa
 [Eric Schoffstall]: https://github.com/yocontra
 [Paul Ramsey]: https://github.com/pramsey
