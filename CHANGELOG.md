@@ -21,6 +21,11 @@ avoid adding features or APIs which do not map onto the
 ## [Unreleased]
 
 - Use `PG_MODULE_MAGIC_EXT` macro in PostgreSQL 18 and later ([#203], [Andreas Karlsson])
+- [#218], Bundle H3 4.6.0 ([Darafei Praliaskouski]):
+  - new `h3_edge_to_vertexes(edge)` returns the start and end vertex of a directed edge;
+  - `h3_cell_area` no longer loses precision for cells that cross the antimeridian;
+  - `h3_cell_to_latlng` and `h3_cell_to_boundary` keep their latitude precision near the poles;
+  - `h3_polygon_to_cells_experimental` no longer takes unbounded time on very thin or degenerate polygons.
 
 ## [4.5.0] - 2026-06-08
 
@@ -386,3 +391,4 @@ avoid adding features or APIs which do not map onto the
 [@yocontra]: https://github.com/yocontra
 [@zachasme]: https://github.com/zachasme
 [0.3.0]: https://github.com/postgis/h3-pg/releases/tag/v0.3.0
+[#218]: https://github.com/postgis/h3-pg/issues/218

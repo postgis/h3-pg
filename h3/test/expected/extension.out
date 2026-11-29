@@ -131,6 +131,10 @@ SELECT h3_directed_edge_to_cells(h3_reverse_directed_edge('1180326b885fffff'::h3
     = ('880326b887fffff'::h3index, '880326b885fffff'::h3index);
  t
 
+SELECT h3_is_valid_vertex(start_vertex) AND h3_is_valid_vertex(end_vertex)
+FROM h3_edge_to_vertexes('1180326b885fffff'::h3index);
+ t
+
 SELECT op_dist = 1 AND fn_dist = 1 FROM h3_distance_view;
  t
 
