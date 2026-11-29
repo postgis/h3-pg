@@ -29,7 +29,7 @@ avoid adding features or APIs which do not map onto the
 - [#216], [#217], [#219], `h3_pg_migrate_pass_by_reference` no longer crashes the backend where `h3index` is already pass-by-value: it reads the type's `typbyval` and raises an error ([Bilal Kahraman], [Darafei Praliaskouski])
 - [#220], Enable `h3.strict` to reject invalid H3 cell arguments in cell-only functions ([Darafei Praliaskouski])
 - [#205], Check WKB capacity when antimeridian splits add synthetic vertices; no known H3 boundary reaches the limit ([Darafei Praliaskouski])
-- [#204], Reject stored distance dependents during upgrade instead of refreshing them with extension privileges; restart PostgreSQL and recreate or recompute affected objects ([Darafei Praliaskouski])
+- [#204], Refresh catalog-visible distance-dependent indexes and materialized views during upgrade, and warn owners to recompute stored generated columns and refresh their dependent materialized views ([Darafei Praliaskouski])
 - [#209], [#206], Bundle the pinned H3 source with releases for offline builds (reported by [Christoph Berg / Debian]; fixed by [Darafei Praliaskouski])
 
 ## [4.5.0] - 2026-06-08
@@ -370,11 +370,11 @@ avoid adding features or APIs which do not map onto the
 [#221]: https://github.com/postgis/h3-pg/pull/221
 [#220]: https://github.com/postgis/h3-pg/pull/220
 [#203]: https://github.com/postgis/h3-pg/pull/203
+[#204]: https://github.com/postgis/h3-pg/pull/204
 [#216]: https://github.com/postgis/h3-pg/issues/216
 [#217]: https://github.com/postgis/h3-pg/pull/217
 [#219]: https://github.com/postgis/h3-pg/pull/219
 [#205]: https://github.com/postgis/h3-pg/pull/205
-[Darafei Praliaskouski / OSGeo]: https://github.com/Komzpa
 [Abel Vázquez Montoro]: https://github.com/AbelVM
 [Andreas Karlsson]: https://github.com/jeltz
 [Bilal Kahraman]: https://github.com/BilalKam
