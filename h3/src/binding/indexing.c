@@ -76,7 +76,7 @@ h3_cell_to_latlng(PG_FUNCTION_ARGS)
 {
 	LatLng		center;
 	Point	   *point = palloc(sizeof(Point));
-	H3Index		cell = PG_GETARG_H3INDEX(0);
+	H3Index cell = PG_GETARG_H3CELL(0);
 
 	h3_assert(cellToLatLng(cell, &center));
 
@@ -90,49 +90,40 @@ h3_cell_to_latlng(PG_FUNCTION_ARGS)
 Datum
 h3_cell_to_boundary(PG_FUNCTION_ARGS)
 {
-	H3Index		cell = PG_GETARG_H3INDEX(0);
+	H3Index cell = PG_GETARG_H3CELL(0);
 
-	double		delta,
-				firstLon,
-				lon,
-				lat;
-	int			size;
-	POLYGON    *polygon;
+	double delta, firstLon, lon, lat;
+	int size;
+	POLYGON *polygon;
 	CellBoundary boundary;
 
 	/* DEPRECATION BEGIN: Remove next major */
-	bool		extend;
+	bool extend;
 
-	if (PG_NARGS() == 1)
-	{
+	if (PG_NARGS() == 1) {
 		extend = h3_guc_extend_antimeridian;
-	}
-	else
-	{
+	} else {
 		extend = PG_GETARG_BOOL(1);
-		H3_DEPRECATION("Please use `SET h3.extend_antimeridian TO true` instead of extend flag");
+		H3_DEPRECATION("Please use `SET h3.extend_antimeridian TO true` instead of "
+					   "extend flag");
 	}
 	/* DEPRECATION END */
 
 	h3_assert(cellToBoundary(cell, &boundary));
 
-	size = offsetof(POLYGON, p) +sizeof(polygon->p[0]) * boundary.numVerts;
-	polygon = (POLYGON *) palloc0(size);
+	size = offsetof(POLYGON, p) + sizeof(polygon->p[0]) * boundary.numVerts;
+	polygon = (POLYGON *)palloc0(size);
 	SET_VARSIZE(polygon, size);
 	polygon->npts = boundary.numVerts;
 
 	firstLon = boundary.verts[0].lng;
-	if (firstLon < 0)
-	{
+	if (firstLon < 0) {
 		delta = -2 * M_PI;
-	}
-	else
-	{
+	} else {
 		delta = +2 * M_PI;
 	}
 
-	for (int v = 0; v < boundary.numVerts; v++)
-	{
+	for (int v = 0; v < boundary.numVerts; v++) {
 		lon = boundary.verts[v].lng;
 		lat = boundary.verts[v].lat;
 

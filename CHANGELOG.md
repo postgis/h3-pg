@@ -20,6 +20,7 @@ avoid adding features or APIs which do not map onto the
 
 ## [Unreleased]
 
+- [#220], Reject malformed H3 indexes in metadata functions and invalid cells in cell-only functions ([Darafei Praliaskouski / OSGeo])
 - Use `PG_MODULE_MAGIC_EXT` macro in PostgreSQL 18 and later ([#203], [Andreas Karlsson])
 - [#218], Bundle H3 4.6.0 ([Darafei Praliaskouski]):
   - new `h3_edge_to_vertexes(edge)` returns the start and end vertex of a directed edge;
@@ -362,9 +363,11 @@ avoid adding features or APIs which do not map onto the
 [#192]: https://github.com/postgis/h3-pg/issues/192
 [#194]: https://github.com/postgis/h3-pg/pull/194
 [#197]: https://github.com/postgis/h3-pg/pull/197
+[#220]: https://github.com/postgis/h3-pg/pull/220
 [#203]: https://github.com/postgis/h3-pg/pull/203
 [Abel Vázquez Montoro]: https://github.com/AbelVM
 [Andreas Karlsson]: https://github.com/jeltz
+[Darafei Praliaskouski / OSGeo]: https://github.com/Komzpa
 [Darafei Praliaskouski]: https://github.com/Komzpa
 [Eric Schoffstall]: https://github.com/yocontra
 [Paul Ramsey]: https://github.com/pramsey

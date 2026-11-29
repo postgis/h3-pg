@@ -334,6 +334,8 @@ WHERE ABS(ABS(ST_X(p)) - 180) < :epsilon;
 -- Test h3_cells_to_multi_polygon_wkb
 --
 
+SELECT h3_cells_to_multi_polygon_wkb(ARRAY['1'::h3index]);
+
 -- polygon is split in 4 polygons with 1 hole each
 WITH split AS (
          SELECT h3_cells_to_multi_polygon_wkb(
