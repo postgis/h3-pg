@@ -26,6 +26,7 @@ avoid adding features or APIs which do not map onto the
   - `h3_cell_area` no longer loses precision for cells that cross the antimeridian;
   - `h3_cell_to_latlng` and `h3_cell_to_boundary` keep their latitude precision near the poles;
   - `h3_polygon_to_cells_experimental` no longer takes unbounded time on very thin or degenerate polygons.
+- [#216], [#217], [#219], `h3_pg_migrate_pass_by_reference` no longer crashes the backend where `h3index` is already pass-by-value: it reads the type's `typbyval` and raises an error ([Bilal Kahraman], [Darafei Praliaskouski])
 
 ## [4.5.0] - 2026-06-08
 
@@ -363,8 +364,12 @@ avoid adding features or APIs which do not map onto the
 [#194]: https://github.com/postgis/h3-pg/pull/194
 [#197]: https://github.com/postgis/h3-pg/pull/197
 [#203]: https://github.com/postgis/h3-pg/pull/203
+[#216]: https://github.com/postgis/h3-pg/issues/216
+[#217]: https://github.com/postgis/h3-pg/pull/217
+[#219]: https://github.com/postgis/h3-pg/pull/219
 [Abel Vázquez Montoro]: https://github.com/AbelVM
 [Andreas Karlsson]: https://github.com/jeltz
+[Bilal Kahraman]: https://github.com/BilalKam
 [Darafei Praliaskouski]: https://github.com/Komzpa
 [Eric Schoffstall]: https://github.com/yocontra
 [Paul Ramsey]: https://github.com/pramsey
