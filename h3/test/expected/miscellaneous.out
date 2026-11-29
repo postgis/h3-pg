@@ -46,6 +46,9 @@ SELECT abs(h3_cell_area(h3_latlng_to_cell(POINT(0, 0), 10), 'km^2') - :expected_
 SELECT h3_cell_area(h3_latlng_to_cell(POINT(0, 0), 10), 'rads^2') > 0;
  t
 
+-- area requires a valid H3 cell
+SELECT h3_cell_area('1'::h3index, 'km^2');
+ERROR:  Invalid H3 cell index
 -- default is km^2
 SELECT h3_cell_area(h3_latlng_to_cell(POINT(0, 0), 10), 'km^2') = h3_cell_area(h3_latlng_to_cell(POINT(0, 0), 10));
  t

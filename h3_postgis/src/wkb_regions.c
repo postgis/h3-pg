@@ -330,8 +330,10 @@ h3_cells_to_multi_polygon_wkb(PG_FUNCTION_ARGS)
 	numHexes = 0;
 	while (array_iterate(iterator, &value, &isnull))
 	{
-		if (!isnull)
-			h3set[numHexes++] = DatumGetH3Index(value);
+		if (!isnull) {
+			H3Index cell = h3_get_arg_cell(value);
+			h3set[numHexes++] = cell;
+		}
 	}
 
 	if (numHexes > 0 && h3set[0])
@@ -339,8 +341,8 @@ h3_cells_to_multi_polygon_wkb(PG_FUNCTION_ARGS)
 
 	/*
 	 * Start with released H3's own multipolygon builder. The fallback paths
-	 * below exist only for the classes where that direct output is known to be
-	 * wrong for planar PostGIS geometry.
+	 * below exist only for the classes where that direct output is known to
+	 * be wrong for planar PostGIS geometry.
 	 */
 	linkedPolygon = palloc0(sizeof(*linkedPolygon));
 	error = cellsToLinkedMultiPolygon(h3set, numHexes, linkedPolygon);

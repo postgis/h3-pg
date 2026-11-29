@@ -69,23 +69,20 @@ void
 Datum
 h3_cell_to_boundary_wkb(PG_FUNCTION_ARGS)
 {
-	H3Index		cell = PG_GETARG_H3INDEX(0);
+	H3Index cell = PG_GETARG_H3CELL(0);
 
-	bytea	   *wkb;
+	bytea *wkb;
 	CellBoundary boundary;
-	int			crossNum;
+	int crossNum;
 
 	h3_assert(cellToBoundary(cell, &boundary));
 
 	crossNum = boundary_crosses_180_num(&boundary);
-	if (crossNum == 0)
-	{
+	if (crossNum == 0) {
 		/* Cell is not crossed by antimeridian */
 		boundary_to_degs(&boundary);
 		wkb = boundary_to_wkb(&boundary);
-	}
-	else if (crossNum == 1)
-	{
+	} else if (crossNum == 1) {
 		/*
 		 * A single crossing means the cell touches a pole and returns through the
 		 * prime meridian. That needs the dedicated polar splitter.
@@ -95,9 +92,7 @@ h3_cell_to_boundary_wkb(PG_FUNCTION_ARGS)
 		boundary_split_180_polar(&boundary, &split);
 		boundary_to_degs(&split);
 		wkb = boundary_to_wkb(&split);
-	}
-	else
-	{
+	} else {
 		/* A normal antimeridian crossing splits into west/east polygons. */
 		CellBoundary parts[2];
 

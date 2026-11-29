@@ -1,5 +1,11 @@
 \pset tuples_only on
 
+-- cell operations reject values that are not valid H3 cells
+SELECT h3_cell_to_parent('1'::h3index, 1);
+SELECT h3_compact_cells(ARRAY['1'::h3index]);
+SELECT h3_uncompact_cells(ARRAY['1'::h3index], 2);
+SELECT h3_cells_to_multi_polygon(ARRAY['1'::h3index]);
+
 -- neighbouring indexes (one hexagon, one pentagon) at resolution 3
 \set hexagon '\'831c02fffffffff\'::h3index'
 \set pentagon '\'831c00fffffffff\'::h3index'

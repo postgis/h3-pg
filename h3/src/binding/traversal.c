@@ -82,8 +82,8 @@ h3_grid_disk(PG_FUNCTION_ARGS)
 		H3Index    *indices;
 
 		/* get function arguments */
-		H3Index		origin = PG_GETARG_H3INDEX(0);
-		int			k = ensure_nonnegative_k(PG_GETARG_INT32(1));
+		H3Index origin = PG_GETARG_H3CELL(0);
+		int k = ensure_nonnegative_k(PG_GETARG_INT32(1));
 
 		h3_assert(maxGridDiskSize(k, &max));
 
@@ -120,15 +120,15 @@ h3_grid_disk_distances(PG_FUNCTION_ARGS)
 		TupleDesc	tuple_desc;
 
 		/* get function arguments */
-		H3Index		origin = PG_GETARG_H3INDEX(0);
-		int			k = ensure_nonnegative_k(PG_GETARG_INT32(1));
+		H3Index origin = PG_GETARG_H3CELL(0);
+		int k = ensure_nonnegative_k(PG_GETARG_INT32(1));
 
 		/*
-		 * Allocate memory for the indices, the distances and the tuple used
-		 * for
+		 * Allocate memory for the indices, the distances and the tuple
+		 * used for
 		 */
 		/* returning */
-		int64_t		maxSize;
+		int64_t maxSize;
 		hexDistanceTuple *user_fctx;
 
 		h3_assert(maxGridDiskSize(k, &maxSize));
@@ -169,13 +169,14 @@ h3_grid_ring(PG_FUNCTION_ARGS)
 		MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
 
 		H3Index    *indices;
-		H3Index		origin = PG_GETARG_H3INDEX(0);
-		int			k = ensure_nonnegative_k(PG_GETARG_INT32(1));
-		int64_t		maxSize;
+		H3Index origin = PG_GETARG_H3CELL(0);
+		int k = ensure_nonnegative_k(PG_GETARG_INT32(1));
+		int64_t maxSize;
 
 		h3_assert(maxGridRingSize(k, &maxSize));
 
-		indices = palloc_h3_array_checked(maxSize, sizeof(H3Index), true);
+		indices =
+			palloc_h3_array_checked(maxSize, sizeof(H3Index), true);
 
 		h3_assert(gridRing(origin, k, indices));
 
@@ -204,13 +205,14 @@ h3_grid_ring_unsafe(PG_FUNCTION_ARGS)
 
 		/* get function arguments */
 		H3Index    *indices;
-		H3Index		origin = PG_GETARG_H3INDEX(0);
-		int			k = ensure_nonnegative_k(PG_GETARG_INT32(1));
+		H3Index origin = PG_GETARG_H3CELL(0);
+		int k = ensure_nonnegative_k(PG_GETARG_INT32(1));
 
-		int64_t		maxSize;
+		int64_t maxSize;
 
 		h3_assert(maxGridRingSize(k, &maxSize));
-		indices = palloc_h3_array_checked(maxSize, sizeof(H3Index), false);
+		indices =
+			palloc_h3_array_checked(maxSize, sizeof(H3Index), false);
 
 		h3_assert(gridRingUnsafe(origin, k, indices));
 
@@ -234,9 +236,9 @@ h3_grid_ring_unsafe(PG_FUNCTION_ARGS)
 Datum
 h3_grid_distance(PG_FUNCTION_ARGS)
 {
-	H3Index		originIndex = PG_GETARG_H3INDEX(0);
-	H3Index		h3Index = PG_GETARG_H3INDEX(1);
-	int64_t		distance;
+	H3Index originIndex = PG_GETARG_H3CELL(0);
+	H3Index h3Index = PG_GETARG_H3CELL(1);
+	int64_t distance;
 
 	h3_assert(gridDistance(originIndex, h3Index, &distance));
 
@@ -262,8 +264,8 @@ h3_grid_path_cells(PG_FUNCTION_ARGS)
 		/* get function arguments */
 		int64_t		size;
 		H3Index    *indices;
-		H3Index		start = PG_GETARG_H3INDEX(0);
-		H3Index		end = PG_GETARG_H3INDEX(1);
+		H3Index start = PG_GETARG_H3CELL(0);
+		H3Index end = PG_GETARG_H3CELL(1);
 
 		h3_assert(gridPathCellsSize(start, end, &size));
 
@@ -285,11 +287,11 @@ h3_grid_path_cells(PG_FUNCTION_ARGS)
 Datum
 h3_cell_to_local_ij(PG_FUNCTION_ARGS)
 {
-	H3Index		origin = PG_GETARG_H3INDEX(0);
-	H3Index		index = PG_GETARG_H3INDEX(1);
+	H3Index origin = PG_GETARG_H3CELL(0);
+	H3Index index = PG_GETARG_H3CELL(1);
 
-	Point	   *point = (Point *) palloc(sizeof(Point));
-	CoordIJ		coord;
+	Point *point = (Point *)palloc(sizeof(Point));
+	CoordIJ coord;
 
 	h3_assert(cellToLocalIj(origin, index, 0, &coord));
 
@@ -304,12 +306,12 @@ h3_cell_to_local_ij(PG_FUNCTION_ARGS)
 Datum
 h3_local_ij_to_cell(PG_FUNCTION_ARGS)
 {
-	H3Index		origin = PG_GETARG_H3INDEX(0);
-	Point	   *point = PG_GETARG_POINT_P(1);
+	H3Index origin = PG_GETARG_H3CELL(0);
+	Point *point = PG_GETARG_POINT_P(1);
 
-	H3Index    *index = (H3Index *) palloc(sizeof(H3Index));
+	H3Index *index = (H3Index *)palloc(sizeof(H3Index));
 
-	CoordIJ		coord;
+	CoordIJ coord;
 
 	coord.i = point->x;
 	coord.j = point->y;

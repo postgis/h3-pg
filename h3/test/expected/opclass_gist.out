@@ -232,10 +232,14 @@ DROP TABLE h3_test_multibase;
 -- Compare forced index scans against forced seqscans on a broad tree.
 --
 CREATE TABLE h3_test_union_vector (hex h3index);
-INSERT INTO h3_test_union_vector SELECT h3_cell_to_children(:hexagon, 5);
-INSERT INTO h3_test_union_vector SELECT h3_cell_to_children(:other_hexagon, 5);
-INSERT INTO h3_test_union_vector SELECT h3_cell_to_children('831c06fffffffff'::h3index, 5);
-INSERT INTO h3_test_union_vector SELECT h3_cell_to_children('831c08fffffffff'::h3index, 5);
+INSERT INTO h3_test_union_vector
+SELECT h3_cell_to_children(h3_cell_to_center_child(cell, 3), 5)
+FROM (
+    SELECT cell
+    FROM h3_get_res_0_cells() AS cells(cell)
+    ORDER BY cell
+    LIMIT 4
+) AS base_cells;
 CREATE INDEX h3_test_union_vector_idx ON h3_test_union_vector USING gist(hex h3index_gist_ops_experimental);
 CREATE TEMP TABLE h3_test_union_queries AS
 SELECT DISTINCT h3_cell_to_parent(hex, 4) AS query
@@ -272,23 +276,27 @@ DROP TABLE h3_test_union_vector;
 -- Use many base cells to force deep re-splitting where H3_NULL appears.
 --
 CREATE TABLE h3_test_nullseed (hex h3index);
--- insert children from 6 different base cells to force H3_NULL internal nodes
-INSERT INTO h3_test_nullseed SELECT h3_cell_to_children('831c02fffffffff'::h3index, 5);
-INSERT INTO h3_test_nullseed SELECT h3_cell_to_children('831c04fffffffff'::h3index, 5);
-INSERT INTO h3_test_nullseed SELECT h3_cell_to_children('831c06fffffffff'::h3index, 5);
-INSERT INTO h3_test_nullseed SELECT h3_cell_to_children('831c08fffffffff'::h3index, 5);
-INSERT INTO h3_test_nullseed SELECT h3_cell_to_children('831c0afffffffff'::h3index, 5);
-INSERT INTO h3_test_nullseed SELECT h3_cell_to_children('831c0cfffffffff'::h3index, 5);
+-- insert children from 6 valid base cells to force H3_NULL internal nodes
+INSERT INTO h3_test_nullseed
+SELECT h3_cell_to_children(h3_cell_to_center_child(cell, 3), 5)
+FROM (
+    SELECT cell
+    FROM h3_get_res_0_cells() AS cells(cell)
+    ORDER BY cell
+    LIMIT 6
+) AS base_cells;
 -- building the index must not crash (triggers picksplit on pages with H3_NULL)
 CREATE INDEX h3_test_nullseed_idx ON h3_test_nullseed USING gist(hex h3index_gist_ops_experimental);
 SET enable_seqscan = off;
 -- queries must still return correct results after the split
 SELECT COUNT(*) > 0 FROM h3_test_nullseed
-WHERE hex <@ '831c02fffffffff'::h3index;
+WHERE hex <@ h3_cell_to_center_child(
+    (SELECT cell FROM h3_get_res_0_cells() AS cells(cell) ORDER BY cell LIMIT 1), 3);
  t
 
 SELECT COUNT(*) > 0 FROM h3_test_nullseed
-WHERE hex <@ '831c0cfffffffff'::h3index;
+WHERE hex <@ h3_cell_to_center_child(
+    (SELECT cell FROM h3_get_res_0_cells() AS cells(cell) ORDER BY cell OFFSET 5 LIMIT 1), 3);
  t
 
 RESET enable_seqscan;
