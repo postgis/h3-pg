@@ -42,90 +42,165 @@ DROP EXTENSION h3 CASCADE;
 RESET client_min_messages;
 CREATE EXTENSION h3 VERSION '4.2.3';
 
+-- REINDEX and REFRESH are sandboxed as the dependent object's owner on
+-- supported PostgreSQL versions. The generated-column UPDATE would not be.
+CREATE ROLE h3_distance_owner;
+GRANT CREATE ON SCHEMA public TO h3_distance_owner;
+SET ROLE h3_distance_owner;
+CREATE FUNCTION h3_distance_owner_guard(h3index) RETURNS bigint
+LANGUAGE plpgsql IMMUTABLE AS $$
+BEGIN
+    IF current_user <> 'h3_distance_owner' THEN
+        RAISE EXCEPTION 'distance expression ran as %', current_user;
+    END IF;
+    RETURN public.h3index_distance($1, '831c03fffffffff'::public.h3index);
+END
+$$;
+CREATE FUNCTION h3_distance_owner_pred(h3index) RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE AS $$
+BEGIN
+    IF current_user <> 'h3_distance_owner' THEN
+        RAISE EXCEPTION 'distance predicate ran as %', current_user;
+    END IF;
+    RETURN true;
+END
+$$;
+CREATE FUNCTION h3_generated_update_guard() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'upgrade ran a generated-column UPDATE';
+END
+$$;
+CREATE TABLE h3_distance_owner_tbl (hex h3index);
+INSERT INTO h3_distance_owner_tbl VALUES ('831c02fffffffff'::h3index);
+CREATE INDEX h3_distance_owner_expr_idx
+    ON h3_distance_owner_tbl (h3_distance_owner_guard(hex));
+CREATE INDEX h3_distance_owner_partial_idx
+    ON h3_distance_owner_tbl (hex) WHERE h3_distance_owner_pred(hex);
+CREATE MATERIALIZED VIEW h3_distance_owner_matview AS
+SELECT h3_distance_owner_guard(hex) AS dist FROM h3_distance_owner_tbl;
+CREATE TABLE h3_distance_owner_dep_tbl AS
+SELECT h3_grid_disk('831c02fffffffff'::h3index, 3) AS hex;
+CREATE INDEX h3_distance_owner_dep_idx
+    ON h3_distance_owner_dep_tbl
+        (h3index_distance(hex, '831c02fffffffff'::h3index));
+CREATE MATERIALIZED VIEW h3_distance_owner_dep_matview AS
+SELECT hex, h3index_distance(hex, '831c02fffffffff'::h3index) AS dist
+FROM h3_distance_owner_dep_tbl;
+CREATE TEMP TABLE h3_distance_owner_index_before AS
+SELECT oid, relfilenode FROM pg_class
+WHERE oid = 'h3_distance_owner_dep_idx'::regclass;
+CREATE TEMP TABLE h3_distance_owner_matview_before AS
+SELECT oid, relfilenode FROM pg_class
+WHERE oid = 'h3_distance_owner_dep_matview'::regclass;
+-- The direct operator keeps the dependency catalog-visible; the guard proves
+-- an upgrade-time UPDATE would run this user expression as the upgrader.
+CREATE TABLE h3_distance_owner_generated (
+    id bigint GENERATED ALWAYS AS IDENTITY,
+    hex h3index,
+    dist bigint GENERATED ALWAYS AS (
+        (hex <-> '831c03fffffffff'::h3index) + h3_distance_owner_guard(hex)
+    ) STORED
+);
+INSERT INTO h3_distance_owner_generated (hex) VALUES ('831c02fffffffff'::h3index);
+CREATE MATERIALIZED VIEW h3_distance_owner_generated_matview AS
+SELECT dist FROM h3_distance_owner_generated;
+CREATE TRIGGER h3_generated_update_guard
+BEFORE UPDATE ON h3_distance_owner_generated
+FOR EACH ROW EXECUTE FUNCTION h3_generated_update_guard();
+RESET ROLE;
+
+ALTER EXTENSION h3 UPDATE;
+
+-- A table owner can run the suggested no-op update to recompute its stored value.
+DROP TRIGGER h3_generated_update_guard ON h3_distance_owner_generated;
+SET ROLE h3_distance_owner;
+UPDATE h3_distance_owner_generated SET hex = hex;
+REFRESH MATERIALIZED VIEW h3_distance_owner_generated_matview;
+RESET ROLE;
+
+SELECT count(*) = 2
+FROM pg_class
+WHERE relname IN ('h3_distance_owner_expr_idx', 'h3_distance_owner_partial_idx');
+SELECT count(*) = 1 FROM h3_distance_owner_matview;
+SELECT count(*) = 1 FROM h3_distance_owner_generated;
+SELECT count(*) = 1 FROM h3_distance_owner_generated_matview;
+SELECT count(*) = 1 FROM h3_distance_owner_index_before old
+JOIN pg_class current ON current.oid = old.oid
+WHERE current.relfilenode <> old.relfilenode;
+SELECT count(*) = 1 FROM h3_distance_owner_matview_before old
+JOIN pg_class current ON current.oid = old.oid
+WHERE current.relfilenode <> old.relfilenode;
+SELECT bool_and(dist = h3index_distance(hex, '831c02fffffffff'::h3index))
+FROM h3_distance_owner_dep_matview
+JOIN h3_distance_owner_dep_tbl USING (hex);
+DROP MATERIALIZED VIEW h3_distance_owner_matview;
+DROP MATERIALIZED VIEW h3_distance_owner_dep_matview;
+DROP MATERIALIZED VIEW h3_distance_owner_generated_matview;
+DROP TABLE h3_distance_owner_tbl;
+DROP TABLE h3_distance_owner_dep_tbl;
+DROP TABLE h3_distance_owner_generated;
+DROP TABLE h3_distance_owner_index_before;
+DROP TABLE h3_distance_owner_matview_before;
+DROP FUNCTION h3_distance_owner_guard(h3index);
+DROP FUNCTION h3_distance_owner_pred(h3index);
+DROP FUNCTION h3_generated_update_guard();
+REVOKE CREATE ON SCHEMA public FROM h3_distance_owner;
+DROP ROLE h3_distance_owner;
+
+-- Recreate distance fixtures on the upgraded extension for behavior checks.
 CREATE VIEW h3_distance_view AS
 SELECT
     '831c02fffffffff'::h3index <-> '831c03fffffffff'::h3index AS op_dist,
     h3index_distance('831c02fffffffff'::h3index, '831c03fffffffff'::h3index) AS fn_dist;
-
 CREATE TABLE h3_distance_expr (hex h3index);
 INSERT INTO h3_distance_expr VALUES
-    ('831c02fffffffff'::h3index),
-    ('831c03fffffffff'::h3index);
+    ('831c02fffffffff'::h3index), ('831c03fffffffff'::h3index);
 CREATE INDEX h3_distance_expr_idx
     ON h3_distance_expr ((hex <-> '831c03fffffffff'::h3index));
-
 CREATE TABLE h3_distance_generated (
     hex h3index,
     dist bigint GENERATED ALWAYS AS (hex <-> '831c03fffffffff'::h3index) STORED
 );
 INSERT INTO h3_distance_generated (hex) VALUES
-    ('831c02fffffffff'::h3index),
-    ('831c03fffffffff'::h3index);
-
+    ('831c02fffffffff'::h3index), ('831c03fffffffff'::h3index);
 CREATE TABLE h3_distance_expr_fail (hex h3index);
 INSERT INTO h3_distance_expr_fail
 SELECT h3_grid_disk('831c02fffffffff'::h3index, 3);
 CREATE INDEX h3_distance_expr_fail_idx
     ON h3_distance_expr_fail ((hex <-> '831c02fffffffff'::h3index));
-
 CREATE TABLE h3_distance_generated_fail (
     hex h3index,
     dist bigint GENERATED ALWAYS AS (hex <-> '831c02fffffffff'::h3index) STORED
 );
 INSERT INTO h3_distance_generated_fail
 SELECT h3_grid_disk('831c02fffffffff'::h3index, 3);
-
-CREATE OR REPLACE FUNCTION h3_distance_generated_fail_block_update() RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN
-    RAISE EXCEPTION 'distance generated-row refresh should not fire user triggers';
-END
-$$;
-CREATE TRIGGER h3_distance_generated_fail_block_update
-BEFORE UPDATE ON h3_distance_generated_fail
-FOR EACH ROW
-EXECUTE FUNCTION h3_distance_generated_fail_block_update();
-
 CREATE TABLE h3_distance_expr_fail_fn (hex h3index);
 INSERT INTO h3_distance_expr_fail_fn
 SELECT h3_grid_disk('831c02fffffffff'::h3index, 3);
 CREATE INDEX h3_distance_expr_fail_fn_idx
     ON h3_distance_expr_fail_fn ((h3index_distance(hex, '831c02fffffffff'::h3index)));
-
 CREATE TABLE h3_distance_generated_fail_fn (
     hex h3index,
     dist bigint GENERATED ALWAYS AS (h3index_distance(hex, '831c02fffffffff'::h3index)) STORED
 );
 INSERT INTO h3_distance_generated_fail_fn
 SELECT h3_grid_disk('831c02fffffffff'::h3index, 3);
-
-CREATE MATERIALIZED VIEW h3_distance_matview_fail_fn AS
-SELECT
-    hex,
-    h3index_distance(hex, '831c02fffffffff'::h3index) AS dist
-FROM h3_distance_expr_fail_fn;
-
 CREATE OR REPLACE FUNCTION h3_distance_user_wrapper(hex h3index)
-RETURNS bigint
-LANGUAGE SQL
-IMMUTABLE
-AS $$
+RETURNS bigint LANGUAGE SQL IMMUTABLE AS $$
     SELECT public.h3index_distance(hex, '831c02fffffffff'::public.h3index);
 $$;
-
 CREATE TABLE h3_distance_expr_fail_userfn (hex h3index);
 INSERT INTO h3_distance_expr_fail_userfn
 SELECT h3_grid_disk('831c02fffffffff'::h3index, 3);
 CREATE INDEX h3_distance_expr_fail_userfn_idx
     ON h3_distance_expr_fail_userfn ((h3_distance_user_wrapper(hex)));
-
 CREATE TABLE h3_distance_generated_fail_userfn (
     hex h3index,
     dist bigint GENERATED ALWAYS AS (h3_distance_user_wrapper(hex)) STORED
 );
 INSERT INTO h3_distance_generated_fail_userfn
 SELECT h3_grid_disk('831c02fffffffff'::h3index, 3);
-
 CREATE TABLE h3_distance_generated_fail_userfn_identity (
     id bigint GENERATED ALWAYS AS IDENTITY,
     hex h3index,
@@ -133,15 +208,15 @@ CREATE TABLE h3_distance_generated_fail_userfn_identity (
 );
 INSERT INTO h3_distance_generated_fail_userfn_identity (hex)
 SELECT h3_grid_disk('831c02fffffffff'::h3index, 3);
-
+CREATE MATERIALIZED VIEW h3_distance_matview_fail_fn AS
+SELECT hex, h3index_distance(hex, '831c02fffffffff'::h3index) AS dist
+FROM h3_distance_expr_fail_fn;
 CREATE MATERIALIZED VIEW h3_distance_matview_fail_userfn AS
-SELECT
-    hex,
-    h3_distance_user_wrapper(hex) AS dist
+SELECT hex, h3_distance_user_wrapper(hex) AS dist
 FROM h3_distance_expr_fail_userfn;
 
-ALTER EXTENSION h3 UPDATE;
-
+-- Extension upgrade scripts must not evaluate user-controlled expressions.
+-- Rebuild/refresh dependent user objects explicitly after the upgrade.
 SELECT (current_setting('server_version_num')::int >= 140000) = EXISTS (
     SELECT 1
     FROM pg_amproc ap
@@ -221,7 +296,6 @@ FROM h3_distance_generated_fail
 WHERE dist = hex <-> '831c02fffffffff'::h3index;
 
 DROP TABLE h3_distance_generated_fail;
-DROP FUNCTION h3_distance_generated_fail_block_update();
 
 SELECT COUNT(*) > 0
 FROM h3_distance_expr_fail_fn

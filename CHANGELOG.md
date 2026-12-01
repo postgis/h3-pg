@@ -27,6 +27,11 @@ avoid adding features or APIs which do not map onto the
   - `h3_cell_to_latlng` and `h3_cell_to_boundary` keep their latitude precision near the poles;
   - `h3_polygon_to_cells_experimental` no longer takes unbounded time on very thin or degenerate polygons.
 - [#216], [#217], [#219], `h3_pg_migrate_pass_by_reference` no longer crashes the backend where `h3index` is already pass-by-value: it reads the type's `typbyval` and raises an error ([Bilal Kahraman], [Darafei Praliaskouski])
+- [#220], Enable `h3.strict` to reject invalid H3 cell arguments in cell-only functions ([Darafei Praliaskouski])
+- [#205], Check WKB capacity when antimeridian splits add synthetic vertices; no known H3 boundary reaches the limit ([Darafei Praliaskouski])
+- [#204], Refresh catalog-visible distance-dependent indexes and materialized views during upgrade, and warn owners to recompute stored generated columns and refresh their dependent materialized views ([Darafei Praliaskouski])
+- [#209], [#206], Attach `h3-X.tar.gz` with pinned H3 sources for offline builds; packagers should use it instead of GitHub's tag archive (reported by [Christoph Berg / Debian]; fixed by [Darafei Praliaskouski])
+- [#223], Stream `h3_polygon_to_cells_experimental` results from H3's iterator instead of retaining an estimate-sized output array ([Darafei Praliaskouski])
 
 ## [4.5.0] - 2026-06-08
 
@@ -363,13 +368,21 @@ avoid adding features or APIs which do not map onto the
 [#192]: https://github.com/postgis/h3-pg/issues/192
 [#194]: https://github.com/postgis/h3-pg/pull/194
 [#197]: https://github.com/postgis/h3-pg/pull/197
+[#221]: https://github.com/postgis/h3-pg/pull/221
+[#220]: https://github.com/postgis/h3-pg/pull/220
 [#203]: https://github.com/postgis/h3-pg/pull/203
+[#204]: https://github.com/postgis/h3-pg/pull/204
+[#206]: https://github.com/postgis/h3-pg/issues/206
+[#209]: https://github.com/postgis/h3-pg/pull/209
 [#216]: https://github.com/postgis/h3-pg/issues/216
 [#217]: https://github.com/postgis/h3-pg/pull/217
 [#219]: https://github.com/postgis/h3-pg/pull/219
+[#223]: https://github.com/postgis/h3-pg/pull/223
+[#205]: https://github.com/postgis/h3-pg/pull/205
 [Abel Vázquez Montoro]: https://github.com/AbelVM
 [Andreas Karlsson]: https://github.com/jeltz
 [Bilal Kahraman]: https://github.com/BilalKam
+[Christoph Berg / Debian]: https://github.com/df7cb
 [Darafei Praliaskouski]: https://github.com/Komzpa
 [Eric Schoffstall]: https://github.com/yocontra
 [Paul Ramsey]: https://github.com/pramsey

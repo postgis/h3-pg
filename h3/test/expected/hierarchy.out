@@ -1,4 +1,73 @@
 \pset tuples_only on
+-- H3 reports its own errors for invalid cells that reach core operations.
+SELECT h3_cell_to_parent('1'::h3index, 1);
+ERROR:  H3 error 12: Cell arguments had incompatible resolutions
+HINT:  https://h3geo.org/docs/library/errors#table-of-error-codes
+SELECT h3_compact_cells(ARRAY['1'::h3index]);
+ 1
+
+SELECT h3_uncompact_cells(ARRAY['1'::h3index], 2);
+ 20000000000001
+ 20008000000001
+ 20010000000001
+ 20018000000001
+ 20020000000001
+ 20028000000001
+ 20030000000001
+ 20040000000001
+ 20048000000001
+ 20050000000001
+ 20058000000001
+ 20060000000001
+ 20068000000001
+ 20070000000001
+ 20080000000001
+ 20088000000001
+ 20090000000001
+ 20098000000001
+ 200a0000000001
+ 200a8000000001
+ 200b0000000001
+ 200c0000000001
+ 200c8000000001
+ 200d0000000001
+ 200d8000000001
+ 200e0000000001
+ 200e8000000001
+ 200f0000000001
+ 20100000000001
+ 20108000000001
+ 20110000000001
+ 20118000000001
+ 20120000000001
+ 20128000000001
+ 20130000000001
+ 20140000000001
+ 20148000000001
+ 20150000000001
+ 20158000000001
+ 20160000000001
+ 20168000000001
+ 20170000000001
+ 20180000000001
+ 20188000000001
+ 20190000000001
+ 20198000000001
+ 201a0000000001
+ 201a8000000001
+ 201b0000000001
+
+SELECT h3_cells_to_multi_polygon(ARRAY['1'::h3index]);
+ERROR:  H3 error 5: Cell argument was not valid
+HINT:  https://h3geo.org/docs/library/errors#table-of-error-codes
+DO $$
+BEGIN
+    PERFORM h3_cells_to_multi_polygon(ARRAY['1'::h3index]);
+    RAISE EXCEPTION 'expected H3 error SQLSTATE 38000';
+EXCEPTION
+    WHEN external_routine_exception THEN NULL;
+END
+$$;
 -- neighbouring indexes (one hexagon, one pentagon) at resolution 3
 \set hexagon '\'831c02fffffffff\'::h3index'
 \set pentagon '\'831c00fffffffff\'::h3index'
