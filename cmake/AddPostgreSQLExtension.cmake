@@ -174,6 +174,9 @@ macro(PostgreSQL_append_update_transition SOURCE_VERSION)
 -- Generated transition from @SOURCE_VERSION@ development installs.
 \echo Use "ALTER EXTENSION @EXTENSION_NAME@ UPDATE TO '@EXTENSION_VERSION@'" to load this file. \quit
 ]=])
+  if("${EXTENSION_NAME}" STREQUAL "h3" AND "${SOURCE_VERSION}" STREQUAL "4.6.0dev")
+    string(APPEND UPDATE_TRANSITION_CONTENT "\n-- Restrict the legacy migration helper to privileged roles.\nREVOKE ALL ON FUNCTION h3_pg_migrate_pass_by_reference(h3index) FROM PUBLIC;\n")
+  endif()
   string(REPLACE "@SOURCE_VERSION@" "${SOURCE_VERSION}" UPDATE_TRANSITION_CONTENT "${UPDATE_TRANSITION_CONTENT}")
   string(REPLACE "@EXTENSION_NAME@" "${EXTENSION_NAME}" UPDATE_TRANSITION_CONTENT "${UPDATE_TRANSITION_CONTENT}")
   string(REPLACE "@EXTENSION_VERSION@" "${EXTENSION_VERSION}" UPDATE_TRANSITION_CONTENT "${UPDATE_TRANSITION_CONTENT}")

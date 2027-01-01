@@ -23,3 +23,6 @@ CREATE OR REPLACE FUNCTION
 AS 'h3' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE; COMMENT ON FUNCTION
     h3_edge_to_vertexes(edge h3index)
 IS 'Returns the H3 indexes of the start and end vertices in directed-edge order.';
+
+-- Restrict the legacy migration helper to privileged roles.
+REVOKE ALL ON FUNCTION h3_pg_migrate_pass_by_reference(h3index) FROM PUBLIC;
