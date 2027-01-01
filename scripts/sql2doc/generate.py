@@ -365,6 +365,10 @@ class SQLTransformer(Transformer):
     def do_stmt(self, children):
         return visitors.Discard
 
+    # -- REVOKE ---------------------------------------------------------------
+    def revoke_stmt(self, children):
+        return visitors.Discard
+
     # -- CREATE COMMENT --------------------------------------------------------
     @v_args(inline=True)
     def comment_on_stmt(self, child, text):

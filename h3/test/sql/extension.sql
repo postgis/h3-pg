@@ -7,6 +7,10 @@
 SELECT h3_get_extension_version() ~ '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:dev|-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$'
     OR h3_get_extension_version() = 'unreleased';
 
+SELECT NOT pg_catalog.has_function_privilege(
+    'public', 'h3_pg_migrate_pass_by_reference(h3index)', 'EXECUTE'
+);
+
 --
 -- TEST h3_pg_migrate_pass_by_reference
 --
@@ -41,6 +45,7 @@ SET client_min_messages = warning;
 DROP EXTENSION h3 CASCADE;
 RESET client_min_messages;
 CREATE EXTENSION h3 VERSION '4.2.3';
+GRANT EXECUTE ON FUNCTION h3_pg_migrate_pass_by_reference(h3index) TO PUBLIC;
 
 CREATE VIEW h3_distance_view AS
 SELECT
@@ -288,3 +293,58 @@ DROP MATERIALIZED VIEW h3_distance_matview_fail_userfn;
 DROP TABLE h3_distance_expr_fail_fn;
 DROP TABLE h3_distance_expr_fail_userfn;
 DROP FUNCTION h3_distance_user_wrapper(h3index);
+
+--
+-- TEST h3_pg_migrate_pass_by_reference privilege and h3--3.6.1--3.6.2 scope
+--
+SELECT NOT pg_catalog.has_function_privilege(
+    'public', 'h3_pg_migrate_pass_by_reference(h3index)', 'EXECUTE'
+);
+
+SET client_min_messages = warning;
+DROP EXTENSION h3 CASCADE;
+RESET client_min_messages;
+CREATE SCHEMA sec_h3_scope;
+CREATE DOMAIN sec_h3_scope.h3index AS pg_catalog.macaddr8;
+CREATE SCHEMA sec_h3_scope_byval;
+CREATE DOMAIN sec_h3_scope_byval.h3index AS pg_catalog.int8;
+CREATE EXTENSION h3 VERSION '3.6.1';
+CREATE TABLE sec_h3_populated(cell h3index);
+INSERT INTO sec_h3_populated VALUES (NULL);
+DO $$
+DECLARE
+    int8_byval boolean;
+BEGIN
+    SELECT typbyval INTO STRICT int8_byval FROM pg_catalog.pg_type WHERE oid = 'pg_catalog.int8'::regtype;
+    IF int8_byval THEN
+        BEGIN
+            ALTER EXTENSION h3 UPDATE TO '3.6.2';
+            RAISE EXCEPTION 'expected 3.6.1 -> 3.6.2 with dependent column to be refused';
+        EXCEPTION WHEN raise_exception THEN
+            IF SQLERRM NOT LIKE '%cannot change h3index to pass-by-value%' THEN
+                RAISE;
+            END IF;
+        END;
+    END IF;
+END;
+$$;
+DROP TABLE sec_h3_populated;
+ALTER EXTENSION h3 UPDATE TO '3.6.2';
+SELECT
+    (SELECT t.typbyval FROM pg_catalog.pg_type t WHERE t.oid = 'sec_h3_scope.h3index'::regtype) AS shadow_ref_byval,
+    (SELECT t.typbyval FROM pg_catalog.pg_type t WHERE t.oid = 'sec_h3_scope_byval.h3index'::regtype)
+        = (SELECT t.typbyval FROM pg_catalog.pg_type t WHERE t.oid = 'pg_catalog.int8'::regtype) AS shadow_val_matches_int8,
+    (SELECT t.typbyval FROM pg_catalog.pg_type t WHERE t.oid = 'h3index'::regtype)
+        = (SELECT t.typbyval FROM pg_catalog.pg_type t WHERE t.oid = 'pg_catalog.int8'::regtype) AS h3_matches_int8;
+ALTER EXTENSION h3 UPDATE;
+SELECT
+    (SELECT typbyval FROM pg_catalog.pg_type WHERE oid = 'sec_h3_scope.h3index'::regtype) AS shadow_ref_byval,
+    (SELECT typbyval FROM pg_catalog.pg_type WHERE oid = 'sec_h3_scope_byval.h3index'::regtype)
+        = (SELECT typbyval FROM pg_catalog.pg_type WHERE oid = 'pg_catalog.int8'::regtype) AS shadow_val_matches_int8;
+SELECT NOT pg_catalog.has_function_privilege(
+    'public', 'h3_pg_migrate_pass_by_reference(h3index)', 'EXECUTE'
+);
+DROP DOMAIN sec_h3_scope_byval.h3index;
+DROP SCHEMA sec_h3_scope_byval;
+DROP DOMAIN sec_h3_scope.h3index;
+DROP SCHEMA sec_h3_scope;
