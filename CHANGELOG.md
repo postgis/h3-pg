@@ -57,6 +57,7 @@ avoid adding features or APIs which do not map onto the
   - `h3_cell_to_latlng` and `h3_cell_to_boundary` keep their latitude precision near the poles;
   - `h3_polygon_to_cells_experimental` no longer takes unbounded time on very thin or degenerate polygons.
 - [#216], [#217], [#219], `h3_pg_migrate_pass_by_reference` no longer crashes the backend where `h3index` is already pass-by-value: it reads the type's `typbyval` and raises an error ([Bilal Kahraman], [Darafei Praliaskouski])
+- [#213], Register the btree `equalimage` support function for `h3index`, enabling B-tree index deduplication. Existing indexes keep answering correctly across the upgrade, but `allequalimage` is stamped into the index at build time, so they only pick up the space saving on their next `REINDEX` ([#214], [@jmealo])
 
 ## [4.5.0] - 2026-06-08
 
@@ -394,6 +395,8 @@ avoid adding features or APIs which do not map onto the
 [#194]: https://github.com/postgis/h3-pg/pull/194
 [#197]: https://github.com/postgis/h3-pg/pull/197
 [#203]: https://github.com/postgis/h3-pg/pull/203
+[#213]: https://github.com/postgis/h3-pg/issues/213
+[#214]: https://github.com/postgis/h3-pg/pull/214
 [#216]: https://github.com/postgis/h3-pg/issues/216
 [#217]: https://github.com/postgis/h3-pg/pull/217
 [#219]: https://github.com/postgis/h3-pg/pull/219

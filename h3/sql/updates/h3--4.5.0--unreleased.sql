@@ -27,3 +27,10 @@ IS 'Returns the H3 indexes of the start and end vertices in directed-edge order.
 
 -- Restrict the legacy migration helper to privileged roles.
 REVOKE ALL ON FUNCTION h3_pg_migrate_pass_by_reference(h3index) FROM PUBLIC;
+
+-- Add equalimage support function for btree opclass
+CREATE OR REPLACE FUNCTION h3index_btequalimage(oid) RETURNS boolean
+    AS 'h3', 'h3index_btequalimage' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+
+ALTER OPERATOR FAMILY h3index_ops USING btree ADD
+    FUNCTION  4  (h3index, h3index) h3index_btequalimage(oid);
