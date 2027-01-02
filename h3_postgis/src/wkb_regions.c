@@ -1716,13 +1716,9 @@ collect_linked_polygon_segments(const LinkedGeoPolygon * multiPolygon, NodedSegm
 				segment->maxLat = fmax(segment->from.lat, segment->to.lat);
 				segment->minLng = fmin(segment->from.lng, segment->to.lng);
 				segment->maxLng = fmax(segment->from.lng, segment->to.lng);
-				segment->splitCap = 4;
+				segment->splitCap = 0;
 				segment->splitCount = 0;
-				segment->splitTs = palloc_array_checked(
-					segment->splitCap,
-					sizeof(*segment->splitTs));
-				segment_add_split_t(segment, 0.0);
-				segment_add_split_t(segment, 1.0);
+				segment->splitTs = NULL;
 
 				cur = next;
 			}
@@ -1734,10 +1730,9 @@ collect_linked_polygon_segments(const LinkedGeoPolygon * multiPolygon, NodedSegm
 void
 segment_add_split_t(NodedSegment * segment, double t)
 {
-	if (t < 0.0)
-		t = 0.0;
-	else if (t > 1.0)
-		t = 1.0;
+	/* Endpoints are implicit; most edges have no interior splits. */
+	if (t < DBL_EPSILON || 1.0 - t < DBL_EPSILON)
+		return;
 
 	for (int i = 0; i < segment->splitCount; i++)
 	{
@@ -1752,10 +1747,9 @@ segment_add_split_t(NodedSegment * segment, double t)
 		segment->splitCap = segment->splitCap > 0
 			? segment->splitCap * 2
 			: 4;
-		segment->splitTs = repalloc_array_checked(
-			segment->splitTs,
-			segment->splitCap,
-			sizeof(*segment->splitTs));
+		segment->splitTs = segment->splitTs == NULL
+			? palloc_array_checked(segment->splitCap, sizeof(*segment->splitTs))
+			: repalloc_array_checked(segment->splitTs, segment->splitCap, sizeof(*segment->splitTs));
 	}
 
 	segment->splitTs[segment->splitCount++] = t;
@@ -1950,13 +1944,14 @@ graph_add_noded_linked_polygon_edges(VertexGraph * graph, const LinkedGeoPolygon
 		NodedSegment *segment = &segments[i];
 
 		CHECK_FOR_INTERRUPTS();
-		qsort(segment->splitTs, segment->splitCount, sizeof(*segment->splitTs), double_cmp);
-		for (int j = 0; j + 1 < segment->splitCount; j++)
+		if (segment->splitCount > 1)
+			qsort(segment->splitTs, segment->splitCount, sizeof(*segment->splitTs), double_cmp);
+		for (int j = 0; j <= segment->splitCount; j++)
 		{
 			LatLng		from;
 			LatLng		to;
-			double		t1 = segment->splitTs[j];
-			double		t2 = segment->splitTs[j + 1];
+			double		t1 = j == 0 ? 0.0 : segment->splitTs[j - 1];
+			double		t2 = j == segment->splitCount ? 1.0 : segment->splitTs[j];
 
 			if (t2 - t1 < DBL_EPSILON)
 				continue;
@@ -1966,7 +1961,8 @@ graph_add_noded_linked_polygon_edges(VertexGraph * graph, const LinkedGeoPolygon
 			graph_add_edge(graph, &from, &to);
 		}
 
-		pfree(segment->splitTs);
+		if (segment->splitTs)
+			pfree(segment->splitTs);
 	}
 
 	pfree(segments);
