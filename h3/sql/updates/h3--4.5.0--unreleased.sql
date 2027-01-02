@@ -18,6 +18,16 @@
 -- complain if script is sourced in psql, rather than via CREATE EXTENSION
 \echo Use "ALTER EXTENSION h3 UPDATE TO 'unreleased'" to load this file. \quit
 
+--@ availability: unreleased
+CREATE OR REPLACE FUNCTION
+    h3_edge_to_vertexes(edge h3index, OUT start_vertex h3index, OUT end_vertex h3index) RETURNS record
+AS 'h3' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE; COMMENT ON FUNCTION
+    h3_edge_to_vertexes(edge h3index)
+IS 'Returns the H3 indexes of the start and end vertices in directed-edge order.';
+
+-- Restrict the legacy migration helper to privileged roles.
+REVOKE ALL ON FUNCTION h3_pg_migrate_pass_by_reference(h3index) FROM PUBLIC;
+
 -- Add equalimage support function for btree opclass
 CREATE OR REPLACE FUNCTION h3index_btequalimage(oid) RETURNS boolean
     AS 'h3', 'h3index_btequalimage' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;

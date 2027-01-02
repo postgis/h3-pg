@@ -30,6 +30,7 @@ CREATE OR REPLACE FUNCTION h3_pg_migrate_pass_by_reference(h3index) RETURNS h3in
     AS 'h3' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
     COMMENT ON FUNCTION h3_pg_migrate_pass_by_reference(h3index) IS
 'Migrate h3index from pass-by-reference to pass-by-value.';
+REVOKE ALL ON FUNCTION h3_pg_migrate_pass_by_reference(h3index) FROM PUBLIC;
 
 -- make distance operator allow different resolutions
 CREATE OR REPLACE FUNCTION h3index_distance(h3index, h3index) RETURNS bigint

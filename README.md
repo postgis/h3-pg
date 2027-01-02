@@ -41,7 +41,7 @@ Works with [PostgreSQL Windows](https://www.postgresql.org/download/windows/) an
 - [CMake](https://cmake.org/) 3.20+
 - GNU Make
 
-CI currently tests PostgreSQL 14-18 on Linux and macOS.
+CI currently tests PostgreSQL 14-19 on Linux and PostgreSQL 15-18 on macOS.
 
 ## Quick Overview
 

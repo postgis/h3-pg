@@ -20,7 +20,43 @@ avoid adding features or APIs which do not map onto the
 
 ## [Unreleased]
 
+- Scope `h3--3.6.1--3.6.2.sql`'s `pg_type.typbyval` update to the extension-owned `h3index` base type (checking `typisdefined`, `NOT typbyval`, `typlen = 8`, `typalign = 'd'`, and `typstorage = 'p'`), refuse that conversion when dependent table columns or domains still use mismatched pass-by-reference storage, and revoke `PUBLIC` execute on `h3_pg_migrate_pass_by_reference(h3index)` across install, explicit upgrade scripts, and the generated `4.6.0dev -> 4.6.0` transition (reported by Ilyes Abbas; fixed by Darafei Praliaskouski). Existing same-version `4.6.0dev` installations should run `REVOKE ALL ON FUNCTION h3_pg_migrate_pass_by_reference(h3index) FROM PUBLIC;` manually. Databases that previously traversed the historical `3.6.1 -> 3.6.2` upgrade with non-extension types or domains named `h3index` can inspect affected types and columns with:
+  ```sql
+  WITH RECURSIVE shadowed(oid, typname, nspname, typtype, typbyval) AS (
+      SELECT t.oid, t.typname, n.nspname, t.typtype, t.typbyval
+      FROM pg_catalog.pg_type t
+      JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+      WHERE t.typname = 'h3index'
+        AND NOT EXISTS (
+            SELECT 1 FROM pg_catalog.pg_depend d
+            JOIN pg_catalog.pg_extension e ON e.oid = d.refobjid AND e.extname = 'h3'
+            WHERE d.classid = 'pg_catalog.pg_type'::pg_catalog.regclass
+              AND d.objid = t.oid
+              AND d.deptype = 'e'
+        )
+      UNION
+      SELECT t.oid, t.typname, n.nspname, t.typtype, t.typbyval
+      FROM pg_catalog.pg_type t
+      JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+      JOIN shadowed s ON t.typbasetype = s.oid
+      WHERE t.typtype = 'd'
+  )
+  SELECT s.nspname, s.typname, s.typtype, s.typbyval,
+         c.relname, a.attname, a.attbyval
+  FROM shadowed s
+  LEFT JOIN pg_catalog.pg_attribute a
+         ON a.atttypid = s.oid AND a.attnum > 0 AND NOT a.attisdropped
+  LEFT JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+  ORDER BY 1, 2, 5, 6;
+  ```
+  Restore matching `typbyval`/`attbyval` under superuser review or drop and recreate those user types.
 - Use `PG_MODULE_MAGIC_EXT` macro in PostgreSQL 18 and later ([#203], [Andreas Karlsson])
+- [#218], Bundle H3 4.6.0 ([Darafei Praliaskouski]):
+  - new `h3_edge_to_vertexes(edge)` returns the start and end vertex of a directed edge;
+  - `h3_cell_area` no longer loses precision for cells that cross the antimeridian;
+  - `h3_cell_to_latlng` and `h3_cell_to_boundary` keep their latitude precision near the poles;
+  - `h3_polygon_to_cells_experimental` no longer takes unbounded time on very thin or degenerate polygons.
+- [#216], [#217], [#219], `h3_pg_migrate_pass_by_reference` no longer crashes the backend where `h3index` is already pass-by-value: it reads the type's `typbyval` and raises an error ([Bilal Kahraman], [Darafei Praliaskouski])
 - [#213], Register the btree `equalimage` support function for `h3index`, enabling B-tree index deduplication. Existing indexes keep answering correctly across the upgrade, but `allequalimage` is stamped into the index at build time, so they only pick up the space saving on their next `REINDEX` ([#214], [@jmealo])
 
 ## [4.5.0] - 2026-06-08
@@ -179,7 +215,7 @@ avoid adding features or APIs which do not map onto the
 
 ## [3.6.2] - 2020-04-07
 
-**This update will corrupt your h3indexes unless your are using a 32-bit build of PostgreSQL (see [#31]). If you upgrade to `4.0.4` you can use the function `h3_pg_migrate_pass_by_reference(h3index)` to retrieve your old h3 cells. See [#111].**
+**This historical update changed `pg_type.typbyval` without updating existing `pg_attribute.attbyval` values on 64-bit platforms (see [#31]). Starting in the unreleased follow-up, `h3--3.6.1--3.6.2.sql` refuses to convert `h3index` when dependent columns or domains still have pass-by-reference storage. `h3_pg_migrate_pass_by_reference(h3index)` only accepts values whose type is still pass-by-reference (it rejects already-converted pass-by-value types) and is restricted to privileged roles. See [#111].**
 
 - Add parallel safety flags to PostGIS functions (see [#19], thanks [@Komzpa])
 - Add B-Tree sort support (see [#24], thanks [@Komzpa])
@@ -361,8 +397,12 @@ avoid adding features or APIs which do not map onto the
 [#203]: https://github.com/postgis/h3-pg/pull/203
 [#213]: https://github.com/postgis/h3-pg/issues/213
 [#214]: https://github.com/postgis/h3-pg/pull/214
+[#216]: https://github.com/postgis/h3-pg/issues/216
+[#217]: https://github.com/postgis/h3-pg/pull/217
+[#219]: https://github.com/postgis/h3-pg/pull/219
 [Abel Vázquez Montoro]: https://github.com/AbelVM
 [Andreas Karlsson]: https://github.com/jeltz
+[Bilal Kahraman]: https://github.com/BilalKam
 [Darafei Praliaskouski]: https://github.com/Komzpa
 [Eric Schoffstall]: https://github.com/yocontra
 [Paul Ramsey]: https://github.com/pramsey
@@ -389,3 +429,4 @@ avoid adding features or APIs which do not map onto the
 [@yocontra]: https://github.com/yocontra
 [@zachasme]: https://github.com/zachasme
 [0.3.0]: https://github.com/postgis/h3-pg/releases/tag/v0.3.0
+[#218]: https://github.com/postgis/h3-pg/issues/218

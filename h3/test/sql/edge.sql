@@ -79,3 +79,22 @@ CREATE FUNCTION h3_test_reverse_directed_edge_invalid() RETURNS boolean LANGUAGE
     $$;
 SELECT h3_test_reverse_directed_edge_invalid();
 DROP FUNCTION h3_test_reverse_directed_edge_invalid;
+
+--
+-- TEST h3_edge_to_vertexes
+--
+
+SELECT h3_is_valid_vertex(start_vertex) AND h3_is_valid_vertex(end_vertex)
+    AND start_vertex = '2480326b885fffff'::h3index
+    AND end_vertex = '2380326b881fffff'::h3index
+    AND h3_edge_to_vertexes(h3_reverse_directed_edge(:edge)) = (end_vertex, start_vertex)
+FROM h3_edge_to_vertexes(:edge);
+
+SELECT count(*) = 5 AND bool_and(start_vertex <> end_vertex
+    AND start_vertex IN (SELECT h3_cell_to_vertexes(:pentagon))
+    AND end_vertex IN (SELECT h3_cell_to_vertexes(:pentagon)))
+FROM h3_origin_to_directed_edges(:pentagon) AS e
+CROSS JOIN LATERAL h3_edge_to_vertexes(e);
+
+SELECT h3_edge_to_vertexes(NULL::h3index) IS NULL;
+SELECT h3_edge_to_vertexes(:hexagon);

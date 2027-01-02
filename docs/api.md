@@ -370,6 +370,13 @@ Provides the coordinates defining the unidirectional edge.
 Returns the directed edge with origin and destination cells reversed.
 
 
+### h3_edge_to_vertexes(edge `h3index`, OUT start_vertex `h3index`, OUT end_vertex `h3index`) ⇒ `record`
+*Since vunreleased*
+
+
+Returns the H3 indexes of the start and end vertices in directed-edge order.
+
+
 # H3 Vertex functions
 Functions for working with cell vertexes.
 

@@ -30,6 +30,7 @@ These exist only in h3-pg, not other H3 language bindings.
 
 **Directed edge convenience** (`h3`):
 - `h3_reverse_directed_edge(edge)` — returns the same directed edge with origin and destination reversed
+- `h3_edge_to_vertexes(edge)` — returns the start and end vertex indexes in directed-edge order
 
 **Operator classes** for `h3index`: BTREE, HASH, BRIN, SP-GIST (`h3`)
 
