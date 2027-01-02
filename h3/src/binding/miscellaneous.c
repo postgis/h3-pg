@@ -57,7 +57,7 @@ h3_get_hexagon_area_avg(PG_FUNCTION_ARGS)
 Datum
 h3_cell_area(PG_FUNCTION_ARGS)
 {
-	H3Index		cell = PG_GETARG_H3INDEX(0);
+	H3Index		cell = PG_GETARG_H3CELL(0);
 	char	   *unit = text_to_cstring(PG_GETARG_TEXT_PP(1));
 	double		area;
 

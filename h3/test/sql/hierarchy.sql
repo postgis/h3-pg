@@ -1,5 +1,19 @@
 \pset tuples_only on
 
+-- H3 reports its own errors for invalid cells that reach core operations.
+SELECT h3_cell_to_parent('1'::h3index, 1);
+SELECT h3_compact_cells(ARRAY['1'::h3index]);
+SELECT h3_uncompact_cells(ARRAY['1'::h3index], 2);
+SELECT h3_cells_to_multi_polygon(ARRAY['1'::h3index]);
+DO $$
+BEGIN
+    PERFORM h3_cells_to_multi_polygon(ARRAY['1'::h3index]);
+    RAISE EXCEPTION 'expected H3 error SQLSTATE 38000';
+EXCEPTION
+    WHEN external_routine_exception THEN NULL;
+END
+$$;
+
 -- neighbouring indexes (one hexagon, one pentagon) at resolution 3
 \set hexagon '\'831c02fffffffff\'::h3index'
 \set pentagon '\'831c00fffffffff\'::h3index'

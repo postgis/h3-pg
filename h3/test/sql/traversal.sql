@@ -11,6 +11,9 @@
 
 SELECT h3_grid_disk(:hexagon, 0) = :hexagon;
 
+-- grid traversal requires a valid H3 cell
+SELECT h3_grid_disk('1'::h3index, 1);
+
 -- gridDisk 2 is same as sum of gridRing 0, 1 and 2
 
 SELECT array_agg(r) is null FROM (

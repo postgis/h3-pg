@@ -178,7 +178,7 @@ h3_get_icosahedron_faces(PG_FUNCTION_ARGS)
 	ArrayType  *result;
 	int			nelems = 0;
 
-	H3Index		hex = PG_GETARG_H3INDEX(0);
+	H3Index		hex = PG_GETARG_H3CELL(0);
 
 	h3_assert(maxFaceCount(hex, &maxFaces));
 

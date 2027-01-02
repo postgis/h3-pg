@@ -33,6 +33,13 @@ jobs:
       - name: Bundle
         run: scripts/bundle
 
+      - name: Build the tarball offline
+        run: |
+          tmp="$(mktemp -d)"
+          tar -xzf h3-*.tar.gz -C "$tmp"
+          cmake -S "$tmp"/h3-* -B "$tmp/build" -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$tmp/build" --parallel
+
       - name: Install
         run: sudo "$(command -v pgxn)" install ./h3-*.zip
 

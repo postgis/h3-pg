@@ -1,5 +1,6 @@
 /*
  * Copyright 2023-2025 Zacharias Knudsen
+ * Copyright 2026 Darafei Praliaskouski
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,11 +26,14 @@
 #include <utils/lsyscache.h>	 // get_typlenbyvalalign
 #include <catalog/pg_type.h>	 // POLYGONOID
 #include <utils/builtins.h>		 // text_to_cstring
+#include <utils/memutils.h>
 
 #include "error.h"
 #include "polygon.h"
 #include "type.h"
 #include "srf.h"
+#undef EPSILON
+#include "polyfill.h"
 
 PGDLLEXPORT PG_FUNCTION_INFO_V1(h3_polygon_to_cells);
 PGDLLEXPORT PG_FUNCTION_INFO_V1(h3_polygon_to_cells_experimental);
@@ -144,7 +148,11 @@ h3_polygon_to_cells(PG_FUNCTION_ARGS)
 			polygon.numHoles = 0;
 		}
 
-		/* produce hexagons into allocated memory */
+		/*
+		 * The estimate is an upper bound, and the zeroed allocation costs
+		 * memory for that estimate. Keep the huge allocation from #65: a 1 GB
+		 * limit rejects fills that work.
+		 */
 		h3_assert(maxPolygonToCellsSize(&polygon, resolution, 0, &maxSize));
 		indices = palloc_extended(maxSize * sizeof(H3Index),
 								  MCXT_ALLOC_HUGE | MCXT_ALLOC_ZERO);
@@ -158,26 +166,40 @@ h3_polygon_to_cells(PG_FUNCTION_ARGS)
 	SRF_RETURN_H3_INDEXES_FROM_USER_FCTX();
 }
 
-/*
- * H3Error polygonToCells(const GeoPolygon *geoPolygon, int res, uint32_t flags, H3Index *out);
- */
-Datum
-h3_polygon_to_cells_experimental(PG_FUNCTION_ARGS)
+/* H3's iterator avoids estimate-sized output arrays and can be abandoned safely. */
+typedef struct
 {
+	MemoryContextCallback reset_callback;
+	GeoPolygon polygon;
+	IterCellsPolygon iterator;
+} PolygonIteratorState;
+
+static void
+polygon_iterator_reset(void *arg)
+{
+	PolygonIteratorState *state = (PolygonIteratorState *) arg;
+
+	iterDestroyPolygon(&state->iterator);
+}
+
+static Datum
+h3_polygon_to_cells_iterator(FunctionCallInfo fcinfo)
+{
+	FuncCallContext *funcctx;
+	PolygonIteratorState *state;
+	H3Index		cell;
+
 	if (SRF_IS_FIRSTCALL())
 	{
-		FuncCallContext *funcctx = SRF_FIRSTCALL_INIT();
+		funcctx = SRF_FIRSTCALL_INIT();
 		MemoryContext oldcontext =
 		MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
 
 		char       *containment_mode;
-		int64_t		maxSize;
-		H3Index    *indices;
 		ArrayType  *holes;
 		int			nelems = 0;
 		uint32_t	flags = 0;
 		int			resolution;
-		GeoPolygon	polygon = {0};
 		Datum		value;
 		bool		isnull;
 		POLYGON    *exterior;
@@ -209,49 +231,64 @@ h3_polygon_to_cells_experimental(PG_FUNCTION_ARGS)
 				ASSERT(0, ERRCODE_INVALID_PARAMETER_VALUE, "Containment Mode must be center, full, overlapping, or overlapping_bbox.");
 		}
 
-		/* build polygon */
-		polygonToGeoLoop(exterior, &(polygon.geoloop));
-
+		/* The iterator retains this polygon until the SRF context is reset. */
+		state = palloc0(sizeof(PolygonIteratorState));
+		polygonToGeoLoop(exterior, &(state->polygon.geoloop));
 		if (nelems)
 		{
 			int			i = 0;
 			ArrayIterator iterator = array_create_iterator(holes, 0, NULL);
 
-			polygon.numHoles = nelems;
-			polygon.holes = (GeoLoop *) palloc(polygon.numHoles * sizeof(GeoLoop));
+			state->polygon.numHoles = nelems;
+			state->polygon.holes = (GeoLoop *) palloc(state->polygon.numHoles * sizeof(GeoLoop));
 
 			while (array_iterate(iterator, &value, &isnull))
 			{
 				if (isnull)
 				{
-					polygon.numHoles--;
+					state->polygon.numHoles--;
 				}
 				else
 				{
 					POLYGON    *hole = DatumGetPolygonP(value);
 
-					polygonToGeoLoop(hole, &(polygon.holes[i]));
+					polygonToGeoLoop(hole, &(state->polygon.holes[i]));
 					i++;
 				}
 			}
+			array_free_iterator(iterator);
 		}
 		else
 		{
-			polygon.numHoles = 0;
+			state->polygon.numHoles = 0;
 		}
 
-		/* produce hexagons into allocated memory */
-		h3_assert(maxPolygonToCellsSizeExperimental(&polygon, resolution, flags, &maxSize));
-		indices = palloc_extended(maxSize * sizeof(H3Index),
-								  MCXT_ALLOC_HUGE | MCXT_ALLOC_ZERO);
-		h3_assert(polygonToCellsExperimental(&polygon, resolution, flags, maxSize, indices));
-
-		funcctx->user_fctx = indices;
-		funcctx->max_calls = maxSize;
+		/* H3's iterator owns its search state; the reset callback covers LIMIT/error. */
+		state->iterator = iterInitPolygon(&state->polygon, resolution, flags);
+		state->reset_callback.func = polygon_iterator_reset;
+		state->reset_callback.arg = state;
+		MemoryContextRegisterResetCallback(funcctx->multi_call_memory_ctx,
+								 &state->reset_callback);
+		h3_assert(state->iterator.error);
+		funcctx->user_fctx = state;
 		MemoryContextSwitchTo(oldcontext);
 	}
 
-	SRF_RETURN_H3_INDEXES_FROM_USER_FCTX();
+	funcctx = SRF_PERCALL_SETUP();
+	state = (PolygonIteratorState *) funcctx->user_fctx;
+	if (!state->iterator.cell)
+		SRF_RETURN_DONE(funcctx);
+
+	cell = state->iterator.cell;
+	iterStepPolygon(&state->iterator);
+	h3_assert(state->iterator.error);
+	SRF_RETURN_NEXT(funcctx, H3IndexGetDatum(cell));
+}
+
+Datum
+h3_polygon_to_cells_experimental(PG_FUNCTION_ARGS)
+{
+	return h3_polygon_to_cells_iterator(fcinfo);
 }
 
 /*
@@ -285,7 +322,7 @@ h3_cells_to_multi_polygon(PG_FUNCTION_ARGS)
 		while (array_iterate(iterator, &value, &isnull))
 		{
 			if (!isnull)
-				h3set[i++] = DatumGetH3Index(value);
+				h3set[i++] = h3_get_arg_cell(value);
 		}
 		numHexes = i;
 
